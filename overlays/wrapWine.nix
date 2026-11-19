@@ -22,7 +22,7 @@ with pkgs;
     , home ? ""
     }:
     let
-      wineBin = "${wine}/bin/wine${if is64bits then "64" else ""}";
+      wineBin = "${wine}/bin/wine";
       requiredPackages = [
         wine
         cabextract

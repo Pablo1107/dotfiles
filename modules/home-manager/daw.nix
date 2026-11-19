@@ -29,6 +29,8 @@ in
         "/home/pablo/.wine-nix/helix-native-3_60_0/drive_c/Program Files/Common Files/VST3"
         "/home/pablo/.wine-nix/abpl/drive_c/Program Files/Steinberg/VSTPlugins"
       ];
+      # 32-bit build: the wow64 yabridge has no yabridge-host-32.exe
+      blacklist = [ "/home/pablo/.wine-nix/abpl/drive_c/Program Files/Steinberg/VSTPlugins/ABPL2x86.dll" ];
     };
   };
 }

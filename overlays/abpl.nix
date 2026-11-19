@@ -13,6 +13,7 @@ with pkgs;
         name = "abpl";
         executable = "$WINEPREFIX/drive_c/ABPL_2_3_1_Complete_Installer/ABPL_2_3_1_Complete_Installer.exe";
         is64bits = true;
+        wine = wineWow64Packages.yabridge;
         firstrunScript = ''
           pushd "$WINEPREFIX/drive_c"
             ${unrar}/bin/unrar x ${rarFile}

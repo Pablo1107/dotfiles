@@ -5,7 +5,7 @@ with pkgs;
 {
   amplitube5 =
     let
-      wine = pkgs.wineWow64Packages.stable;
+      wine = pkgs.wineWow64Packages.yabridge;
       # installer = wrapWine {
       #   name = "amplitube5";
       #   executable = "/var/lib/transmission/Downloads/IK Multimedia - AmpliTube v5.7.0/Setup AmpliTube 5 v5.7.0.exe";
@@ -19,9 +19,10 @@ with pkgs;
         name = "amplitube5";
         executable = "$WINEPREFIX/drive_c/Program\ Files/IK\ Multimedia/AmpliTube\ 5/AmpliTube\ 5.exe";
         is64bits = true;
+        inherit wine;
         firstrunScript = ''
-          ${wine}/bin/wine64 "$INSTALLER_PATH/Setup AmpliTube 5 v5.7.0.exe"
-          ${wine}/bin/wine64 "$INSTALLER_PATH/R2R/IK_Multimedia_Keygen.exe"
+          ${wine}/bin/wine "$INSTALLER_PATH/Setup AmpliTube 5 v5.7.0.exe"
+          ${wine}/bin/wine "$INSTALLER_PATH/R2R/IK_Multimedia_Keygen.exe"
         '';
         tricks = [
           "mfc42"

@@ -1,4 +1,4 @@
-{ config, options, lib, myLib, pkgs-23_11, inputs, ... }:
+{ config, options, lib, myLib, pkgs, pkgs-23_11, inputs, ... }:
 
 with lib;
 with inputs.nix-std.lib.serde;
@@ -83,7 +83,7 @@ in
   };
 
   config = mkIf cfg.enable {
-    home.packages = with pkgs-23_11; [
+    home.packages = with pkgs; [
       yabridge
       yabridgectl
     ];
@@ -93,7 +93,7 @@ in
     };
 
     home.activation.yabridgectlSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      ${pkgs-23_11.yabridgectl}/bin/yabridgectl sync
+      ${pkgs.yabridgectl}/bin/yabridgectl sync
     '';
   };
 }
