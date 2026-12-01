@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, rootPath, ... }:
 
 # Per-game Steam sandbox. Steam itself stays outside; the game's launch option
 # runs `steam-game-sandbox %command%`. See packages/steam-game-sandbox.sh.
@@ -11,7 +11,7 @@ let
   steamGameSandbox = pkgs.writeShellApplication {
     name = "steam-game-sandbox";
     runtimeInputs = [ pkgs.bubblewrap pkgs.coreutils ];
-    text = builtins.readFile ../../packages/steam-game-sandbox.sh;
+    text = builtins.readFile (rootPath + /packages/steam-game-sandbox.sh);
   };
 in
 {
