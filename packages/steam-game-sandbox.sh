@@ -31,6 +31,7 @@ COMPAT="$LIBRARY/steamapps/compatdata/$APPID"
 SHADER="$LIBRARY/steamapps/shadercache/$APPID"
 mkdir -p "$COMPAT" "$SHADER"
 
+# bwrap starts from an empty tmpfs root; only the paths bound below exist.
 BWRAP=(
   --die-with-parent
   --new-session
@@ -40,23 +41,13 @@ BWRAP=(
   --hostname game-sandbox
   --cap-drop ALL
 
-  # Read-only operating system baseline.
-  --ro-bind / /
   --proc /proc
   --dev /dev
 
-  # Hide personal files and other games; provide scratch storage.
+  # Scratch storage; the real home directory is never exposed.
   --tmpfs "$HOME_DIR"
-  --tmpfs "$LIBRARY"
   --tmpfs /tmp
 )
-
-# Hide common mount points (only those that exist; the root is read-only).
-for dir in /mnt /media /srv; do
-  if [[ -d "$dir" ]]; then
-    BWRAP+=(--tmpfs "$dir")
-  fi
-done
 
 if [[ "${STEAM_SANDBOX_NET:-0}" != 1 ]]; then
   BWRAP+=(--unshare-net)
@@ -87,6 +78,20 @@ bind_rw() {
   ensure_dir "$2"
   BWRAP+=(--bind "$src" "$2")
 }
+
+# Minimal read-only system root: code and config only, no /home, /var, /mnt...
+# Symlinks (e.g. /bin, /run/current-system) are recreated rather than followed.
+for path in \
+  /nix /usr /bin /sbin /lib /lib32 /lib64 /opt /etc /sys \
+  /run/current-system /run/opengl-driver /run/opengl-driver-32 /run/udev
+do
+  if [[ -L "$path" ]]; then
+    ensure_dir "$(dirname "$path")"
+    BWRAP+=(--symlink "$(readlink "$path")" "$path")
+  elif [[ -e "$path" ]]; then
+    bind_ro "$path" "$path"
+  fi
+done
 
 # Only this game's data.
 if [[ "${STEAM_SANDBOX_GAME_RW:-0}" == 1 ]]; then
