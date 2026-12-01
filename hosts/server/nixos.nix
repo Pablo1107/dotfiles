@@ -33,6 +33,7 @@
   personal.ai.enable = true;
   personal.hoarder.enable = true;
   personal.gaming.enable = true;
+  personal.game-sandbox.enable = true;
   personal.dawarich.enable = false;
   personal.adventurelog.enable = true;
   personal.paisa.enable = false;
