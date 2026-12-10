@@ -53,12 +53,18 @@ in
           libGLU
           # libsForQt5.qt5.qtbase
           SDL2
+          # SteamVR's bundled Qt xcb plugin links against these
+          libsm
+          libice
         ];
         extraLibraries = pkgs: with pkgs; [
           freetype
           libGLU
           # libsForQt5.qt5.qtbase
           SDL2
+          # SteamVR's bundled Qt xcb plugin links against these
+          libsm
+          libice
         ];
       });
       gamescopeSession = {
