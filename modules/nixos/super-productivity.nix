@@ -85,6 +85,16 @@ in
             port = "7004";
           };
 
+    services.gatus.settings.endpoints = [{
+      name = "Super Productivity";
+      url = "https://super-productivity." + nginxCfg.localDomain;
+      interval = "5m";
+      conditions = [
+        "[STATUS] == 200"
+        "[RESPONSE_TIME] < 300"
+      ];
+    }];
+
     services.postgresql = {
       enable = true;
       ensureDatabases = [ "supersync" ];
