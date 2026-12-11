@@ -424,7 +424,7 @@
           # }).neovim;
         } // {
           somewm = pkgs.callPackage ./packages/somewm.nix { };
-          # Jailed with jail.nix: only the War of Dots replay folders (read-only)
+          # Jailed with jail.nix: only the War of Dots replays, map images (read-only)
           # and ~/videos/wod-replays (read-write, seen as ~/Videos, the default
           # export dir) are visible. The app finds the replays through the fake
           # Steam roots set in STEAM_DIR / STEAM_PATH.
@@ -433,15 +433,20 @@
               jail = inputs.jail-nix.lib.init pkgs;
               c = jail.combinators;
               app = pkgs.callPackage ./packages/more-of-dots.nix { };
-              wod = "steamapps/common/War of Dots/replays";
+              game = "steamapps/common/War of Dots";
               jailed = jail "more-of-dots" app (_: [
               c.gui
               c.gpu
+              # Needed to upload a replay to the share service (copy link).
+              c.network
               (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/local.more-of-dots ~/.cache/local.more-of-dots ~/videos/wod-replays'')
               (c.rw-bind (c.noescape "~/.local/share/local.more-of-dots") (c.noescape "~/.local/share/local.more-of-dots"))
               (c.rw-bind (c.noescape "~/.cache/local.more-of-dots") (c.noescape "~/.cache/local.more-of-dots"))
               (c.rw-bind (c.noescape "~/videos/wod-replays") (c.noescape "~/Videos"))
-              (c.ro-bind "/games/SteamLibrary/${wod}" "/steam/0/${wod}")
+              (c.ro-bind "/games/SteamLibrary/${game}/replays" "/steam/0/${game}/replays")
+              # Map images used for the replay thumbnails.
+              (c.ro-bind "/games/SteamLibrary/${game}/assets" "/steam/0/${game}/assets")
+              (c.ro-bind "/games/SteamLibrary/${game}/map_editor" "/steam/0/${game}/map_editor")
               (c.set-env "STEAM_DIR" "/steam/0")
             ]);
             in
@@ -451,7 +456,47 @@
               # original; the desktop entry and icon come from the app.
               paths = [ jailed app ];
             };
-          lichii = pkgs.callPackage ./packages/lichii.nix { };
+          # Jailed with jail.nix: only its own config/data/cache dirs, ~/Emulation
+          # (ROMs, keys, firmware; read-write) and /dev/input (controllers) are
+          # visible. No network. It runs through the host XWayland (QT_QPA_PLATFORM=xcb).
+          lichii =
+            let
+              jail = inputs.jail-nix.lib.init pkgs;
+              c = jail.combinators;
+              app = pkgs.callPackage ./packages/lichii.nix { };
+              jailed = jail "lichii" app (_: [
+                c.gui
+                c.gpu
+                # Host X (xwayland-satellite) instead of c.xwayland: the in-jail
+                # Xwayland has no glamor/DRI3, so Vulkan can't present and the
+                # emulator crashes on game start. Weaker isolation, X isn't a boundary.
+                c.unsafe-x11
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/lichii ~/.local/share/lichii ~/.cache/lichii'')
+                (c.rw-bind (c.noescape "~/.config/lichii") (c.noescape "~/.config/lichii"))
+                (c.rw-bind (c.noescape "~/.local/share/lichii") (c.noescape "~/.local/share/lichii"))
+                (c.rw-bind (c.noescape "~/.cache/lichii") (c.noescape "~/.cache/lichii"))
+                (c.rw-bind (c.noescape "~/Emulation") (c.noescape "~/Emulation"))
+                # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
+                (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                # Gamepads / controllers.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
+                (c.try-ro-bind "/run/udev" "/run/udev")
+                # SDL/udev enumerate controllers via sysfs and talk to many of them over hidraw.
+                (c.try-ro-bind "/sys/class/input" "/sys/class/input")
+                (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
+                (c.try-ro-bind "/sys/devices" "/sys/devices")
+                (c.add-runtime ''
+                  for d in /dev/hidraw*; do
+                    [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
+                  done
+                '')
+              ]);
+            in
+            pkgs.symlinkJoin {
+              inherit (app) name meta;
+              paths = [ jailed app ];
+            };
         }
       ) // {
         "aarch64-linux" = {
