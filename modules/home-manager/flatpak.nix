@@ -21,6 +21,11 @@ in
     services.flatpak.update.auto.enable = true;
     services.flatpak.uninstallUnmanaged = true;
 
+    # Flatpak falls back to UTC on NixOS (/etc/localtime goes through
+    # /etc/zoneinfo), so pass the timezone explicitly. Keep in sync with
+    # modules/nixos/localization.nix.
+    services.flatpak.overrides.global.Environment.TZ = "America/Argentina/Buenos_Aires";
+
     # Add here the flatpaks you want to install
     services.flatpak.packages = [
       "app.zen_browser.zen"
