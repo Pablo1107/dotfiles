@@ -38,7 +38,7 @@ let
   '';
 in
 {
-  firefox-mobile = wrapFirefox firefox-esr-128-unwrapped {
+  firefox-mobile = wrapFirefox firefox-esr-unwrapped {
     extraPrefsFiles = [
       mobileConfigAutoconfig
       mobileConfigPrefs

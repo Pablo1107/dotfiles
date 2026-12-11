@@ -87,7 +87,7 @@ in
     home.packages = with pkgs; [
       tree
       fd
-      silver-searcher
+      silver-searcher-ng
       tmuxinator
       ripgrep
       elixir

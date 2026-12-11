@@ -2,13 +2,13 @@
   description = "A Home Manager flake";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     nixpkgs-25_11.url = "github:nixos/nixpkgs/nixos-25.11";
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-25.05";
     nixpkgs-24_11.url = "github:nixos/nixpkgs/nixos-24.11";
     nixpkgs-23_11.url = "github:nixos/nixpkgs/nixos-23.11";
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     darwin.url = "github:lnl7/nix-darwin/master";
     darwin.inputs.nixpkgs.follows = "nixpkgs";
@@ -85,12 +85,12 @@
       nixpkgsConfig = {
         config = {
           allowUnfree = true;
+          # gtk2 is still in the steam runtime; nixpkgs plans to drop it in 27.05
+          problems.handlers."gtk+".broken = "warn";
           # buildPlatform.system = "x86_64-linux";
           # hostPlatform.system = "aarch64-linux";
           permittedInsecurePackages = [
             "immich-2.7.5"
-            # needed to build the adventurelog frontend
-            "pnpm-9.15.9"
           ];
           # self.nixpkgs.lib.optional (self.nixpkgs.obsidian.version == "1.4.16")
         };

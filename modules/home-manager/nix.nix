@@ -29,7 +29,8 @@ in
       # https://github.com/NixOS/nix/issues/11352#issuecomment-2608698554
       http2 = false;
     };
-    # nix.package = pkgs.nix;
+    # home-manager 26.11 asserts nix.package is set when nix.settings is used
+    nix.package = mkDefault pkgs.nix;
 
     nix.registry.nixpkgs-stable.flake = inputs.nixpkgs-stable;
 

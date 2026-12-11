@@ -12,7 +12,7 @@ in
 
   config = mkIf cfg.enable {
     home.packages = with pkgs; [
-      transmission
+      transmission_4
     ];
 
     systemd.user.services.transmission = {
@@ -24,7 +24,7 @@ in
         Type = "notify";
 
         ExecStart = ''
-          ${pkgs.transmission}/bin/transmission-daemon -f
+          ${pkgs.transmission_4}/bin/transmission-daemon -f
         '';
 
         ExecReload = ''

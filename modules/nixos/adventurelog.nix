@@ -31,6 +31,16 @@ in
       };
       frontend = {
         enable = true;
+        # upstream uses pnpm_9 (removed, EOL) and fetcherVersion = 1 (removed in nixpkgs 26.11)
+        package = (pkgs.adventurelog-frontend.override { pnpm_9 = pkgs.pnpm_10; }).overrideAttrs (old: {
+          pnpmDeps = pkgs.fetchPnpmDeps {
+            inherit (old) pname version;
+            inherit (old) src;
+            pnpm = pkgs.pnpm_10;
+            fetcherVersion = 5;
+            hash = "sha256-dlFB7yP+CSyPcWCmmx2HxWU/L0K/7HUMViYHOY9h0cc=";
+          };
+        });
         host = "127.0.0.1";
         port = 2104;
         origin = "https://${frontendHost}";
