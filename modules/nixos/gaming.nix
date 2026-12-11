@@ -56,6 +56,9 @@ in
           # SteamVR's bundled Qt xcb plugin links against these
           libsm
           libice
+          # vrwebhelper (CEF) needs these
+          nss
+          nspr
         ];
         extraLibraries = pkgs: with pkgs; [
           freetype
@@ -65,6 +68,9 @@ in
           # SteamVR's bundled Qt xcb plugin links against these
           libsm
           libice
+          # vrwebhelper (CEF) needs these
+          nss
+          nspr
         ];
       });
       gamescopeSession = {
