@@ -1,4 +1,4 @@
-{ config, options, lib, myLib, pkgs, ... }:
+{ config, options, lib, myLib, pkgs, pkgs-unstable, ... }:
 
 # for running steam remote play together
 # steam -pipewire
@@ -43,7 +43,7 @@ in
       wineWow64Packages.waylandFull
       heroic
       yuzu
-      protonup-qt
+      pkgs-unstable.protonup-qt
     ];
     programs.steam = {
       enable = true;
