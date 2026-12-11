@@ -93,7 +93,7 @@ in
       libreoffice # office suite
       zathura # pdf viewer
       telegram-desktop # telegram
-      pkgs-stable.discord
+      discord
       # morgen # calendar
       pavucontrol # pulseaudio volume control
 
