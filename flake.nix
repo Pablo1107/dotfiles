@@ -103,6 +103,16 @@
           nix-software-center.overlay
           nix-minecraft.overlay
           (import ./overlays/wrapWine.nix)
+          # python openexr 3.5.4 in nixos-26.11 needs build>=1.6.1 and scikit-build-core>=1.1.1,
+          # which the release does not have, so immich-ml fails to build. Use the 3.5.2 source.
+          (final: prev:
+            let up = inputs.nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}.python3Packages.openexr; in {
+              pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+                (pyfinal: pyprev: {
+                  openexr = pyprev.openexr.overrideAttrs { inherit (up) version src postPatch; };
+                })
+              ];
+            })
         ] ++ map (n: import ("${./overlays}/${n}")) (filter (file: !isNull (match ".*\.nix$" file)) (attrNames (readDir ./overlays)));
       };
       nixConfig = {

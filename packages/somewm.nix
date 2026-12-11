@@ -47,6 +47,9 @@ stdenv.mkDerivation (finalAttrs: {
 
   strictDeps = true;
 
+  # the Makefile builds with -Werror, which the newer compiler/glib in nixos-26.11 trips over
+  env.NIX_CFLAGS_COMPILE = "-Wno-error";
+
   nativeBuildInputs = [
     gobject-introspection
     makeWrapper
