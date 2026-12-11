@@ -59,6 +59,8 @@ in
           # vrwebhelper (CEF) needs these
           nss
           nspr
+          # ALVR's driver_alvr_server.so links against this
+          libvdpau
         ];
         extraLibraries = pkgs: with pkgs; [
           freetype
@@ -71,6 +73,8 @@ in
           # vrwebhelper (CEF) needs these
           nss
           nspr
+          # ALVR's driver_alvr_server.so links against this
+          libvdpau
         ];
       });
       gamescopeSession = {
