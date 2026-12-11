@@ -17,8 +17,8 @@ let
   '';
 
   vulkanDriverFiles = [
-    "${config.hardware.nvidia.package}/share/vulkan/icd.d/nvidia_icd.x86_64.json"
-    "${config.hardware.nvidia.package.lib32}/share/vulkan/icd.d/nvidia_icd.i686.json"
+    "${config.hardware.nvidia.package}/share/vulkan/icd.d/nvidia_icd.json"
+    "${config.hardware.nvidia.package.lib32}/share/vulkan/icd.d/nvidia_icd.json"
   ];
 
   nvidia-vulkan = pkgs.writeShellScriptBin "nvidia-vulkan" ''
