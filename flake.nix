@@ -74,13 +74,17 @@
     nix-software-center.url = "github:snowfallorg/nix-software-center";
     nix-minecraft.url = "github:Infinidoge/nix-minecraft";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
+    easyanticheat-eos = {
+      url = "github:nonetrix/eac-services-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     adventurelog = {
       url = "git+https://codeberg.org/totoroot/adventurelog-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-stable, nixpkgs-24_11, nixpkgs-23_11, home-manager, darwin, nur, emacs-overlay, nixgl, declarative-cachix, nix-on-droid, impermanence, hyprland, nix-index-database, disko, chaotic, agenix, spicetify-nix, mobile-nixos, gnome-mobile, nix-software-center, nix-minecraft, nix-flatpak, adventurelog, ... }@inputs:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-stable, nixpkgs-24_11, nixpkgs-23_11, home-manager, darwin, nur, emacs-overlay, nixgl, declarative-cachix, nix-on-droid, impermanence, hyprland, nix-index-database, disko, chaotic, agenix, spicetify-nix, mobile-nixos, gnome-mobile, nix-software-center, nix-minecraft, nix-flatpak, adventurelog, easyanticheat-eos, ... }@inputs:
     let
       nixpkgsConfig = {
         config = {
@@ -359,6 +363,7 @@
         system = "x86_64-linux";
         specialArgs = (commonSpecialArgs system);
         modules = (nixosModules system) ++ [
+          easyanticheat-eos.nixosModules.default
           ./hosts/server/nixos.nix
           {
             home-manager.users.pablo = { pkgs, ... }: {

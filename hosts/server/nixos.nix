@@ -48,6 +48,11 @@
   personal.gatus.enable = true;
   personal.ups.enable = false;
 
+  services.easyanticheat-eos = {
+    enable = true;
+    authorizedUsers = [ "pablo" ];
+  };
+
   # boot.kernelPatches = [
   #   {
   #     name = "rdtsc";

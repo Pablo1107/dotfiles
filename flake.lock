@@ -218,6 +218,26 @@
         "type": "github"
       }
     },
+    "easyanticheat-eos": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797023237,
+        "narHash": "sha256-CyCOA5fBpoGn4EiCkeqb6XJMNwjj3TUF7EfzlG0tNm4=",
+        "owner": "nonetrix",
+        "repo": "eac-services-nix",
+        "rev": "05f357de5b5d01e58c6382d79ba679ca7fdbf955",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nonetrix",
+        "repo": "eac-services-nix",
+        "type": "github"
+      }
+    },
     "emacs-copilot": {
       "flake": false,
       "locked": {
@@ -1383,6 +1403,7 @@
         "darwin": "darwin",
         "declarative-cachix": "declarative-cachix",
         "disko": "disko",
+        "easyanticheat-eos": "easyanticheat-eos",
         "emacs-copilot": "emacs-copilot",
         "emacs-overlay": "emacs-overlay",
         "firefox-csshacks": "firefox-csshacks",
