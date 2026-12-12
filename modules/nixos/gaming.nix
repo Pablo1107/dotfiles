@@ -297,7 +297,7 @@ in
 
     # vr
     services.wivrn = {
-      enable = false;
+      enable = true;
       openFirewall = true;
 
       highPriority = true;
@@ -305,7 +305,7 @@ in
       # Write information to /etc/xdg/openxr/1/active_runtime.json, VR applications
       # will automatically read this and work with WiVRn (Note: This does not currently
       # apply for games run in Valve's Proton)
-      # defaultRuntime = true; removed recently
+      # defaultRuntime = true;
 
       # Run WiVRn as a systemd service on startup
       autoStart = true;
@@ -330,7 +330,7 @@ in
             offset_y = 0.0;
           }
         ];
-        application = [ pkgs.wlx-overlay-s ];
+        application = [ pkgs.wayvr ];
       };
     };
   };
