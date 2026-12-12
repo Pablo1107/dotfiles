@@ -209,6 +209,8 @@
     package = pkgs.appimage-run.override {
       extraPkgs = pkgs: with pkgs; [
         # libsForQt5.full
+        # wine's schannel (EAC bootstrapper under proton) dlopens libgnutls
+        gnutls
       ];
     };
   };
