@@ -290,7 +290,6 @@ in
     services.joycond.enable = true;
 
     boot = {
-      extraModulePackages = with config.boot.kernelPackages; [ xpadneo ];
       extraModprobeConfig = ''
         options bluetooth disable_ertm=Y
       '';

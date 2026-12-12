@@ -78,13 +78,15 @@
       url = "github:nonetrix/eac-services-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # don't follow our nixpkgs: the pinned overlay needs its own revision for cache hits
+    nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel";
     adventurelog = {
       url = "git+https://codeberg.org/totoroot/adventurelog-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-stable, nixpkgs-24_11, nixpkgs-23_11, home-manager, darwin, nur, emacs-overlay, nixgl, declarative-cachix, nix-on-droid, impermanence, hyprland, nix-index-database, disko, chaotic, agenix, spicetify-nix, mobile-nixos, gnome-mobile, nix-software-center, nix-minecraft, nix-flatpak, adventurelog, easyanticheat-eos, ... }@inputs:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-stable, nixpkgs-24_11, nixpkgs-23_11, home-manager, darwin, nur, emacs-overlay, nixgl, declarative-cachix, nix-on-droid, impermanence, hyprland, nix-index-database, disko, chaotic, agenix, spicetify-nix, mobile-nixos, gnome-mobile, nix-software-center, nix-minecraft, nix-flatpak, adventurelog, easyanticheat-eos, nix-cachyos-kernel, ... }@inputs:
     let
       nixpkgsConfig = {
         config = {
@@ -364,6 +366,8 @@
         specialArgs = (commonSpecialArgs system);
         modules = (nixosModules system) ++ [
           easyanticheat-eos.nixosModules.default
+          nix-cachyos-kernel.nixosModules.cachyos-eac
+          { nixpkgs.overlays = [ nix-cachyos-kernel.overlays.pinned ]; }
           ./hosts/server/nixos.nix
           {
             home-manager.users.pablo = { pkgs, ... }: {

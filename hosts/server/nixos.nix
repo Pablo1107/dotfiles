@@ -48,9 +48,32 @@
   personal.gatus.enable = true;
   personal.ups.enable = false;
 
-  services.easyanticheat-eos = {
-    enable = true;
-    authorizedUsers = [ "pablo" ];
+  # CachyOS's signed systemd-boot, needed to boot the signed EAC kernel
+  boot.loader.systemd-boot.enable = true;
+  cachyos-eac.enableBootloader = true;
+
+  nix.settings = {
+    substituters = [ "https://cache.lantian.pub/lantian" ];
+    trusted-public-keys = [ "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=" ];
+  };
+
+  # Boot "eac-gaming" from the boot menu only when playing EAC games
+  specialisation.eac-gaming.configuration = { config, ... }: {
+    cachyos-eac.enable = true;
+    services.easyanticheat-eos = {
+      enable = true;
+      authorizedUsers = [ "pablo" ];
+    };
+
+    # the signed kernel only accepts the official nvidia/r8125/zfs modules
+    hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.legacy_580;
+    virtualisation.virtualbox.host.enable = lib.mkForce false;
+    programs.droidcam.enable = lib.mkForce false;
+    hardware.xpadneo.enable = lib.mkForce false;
+
+    # cpupower builds from the kernel src, which is a prebuilt .pkg.tar.zst here
+    powerManagement.cpuFreqGovernor = lib.mkForce null;
+    boot.kernelParams = [ "cpufreq.default_governor=performance" ];
   };
 
   # boot.kernelPatches = [
