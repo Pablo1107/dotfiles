@@ -35,7 +35,7 @@
   personal.gaming.enable = true;
   personal.game-sandbox.enable = true;
   personal.dawarich.enable = false;
-  personal.adventurelog.enable = true;
+  personal.adventurelog.enable = false;
   personal.paisa.enable = false;
   personal.samba.enable = true;
   personal.nvidia.enable = true;
