@@ -541,6 +541,10 @@
                 # The launcher hardcodes /usr/bin/xdg-open; only http(s) links reach
                 # the host browser, opening folders is a no-op.
                 (c.bind-pkg "/usr/bin/xdg-open" (pkgs.writeShellScript "xdg-open" ''exec browserchannel "$@"''))
+                # The launcher runs the scripts as /bin/bash and resolves paths with
+                # /usr/bin/realpath.
+                (c.ro-bind "${pkgs.bash}/bin/bash" "/bin/bash")
+                (c.ro-bind "${pkgs.coreutils}/bin/realpath" "/usr/bin/realpath")
                 # Used by linux/setup.sh and linux/run.sh, and umu-run for Proton.
                 (c.add-pkg-deps (with pkgs; [
                   bash gnugrep gnused gawk findutils which curl cabextract
