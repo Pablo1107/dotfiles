@@ -521,6 +521,9 @@
                 name = "vodka";
                 runtimeInputs = [ pkgs.coreutils ];
                 text = ''
+                  # Without GSettings schemas GTK has no font DPI (gtk-xft-dpi -1) and
+                  # WebKitGTK derives a negative devicePixelRatio, breaking the layout.
+                  export XDG_DATA_DIRS="${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
                   dir=~/.local/share/vodka/app
                   if [ "$(cat "$dir/.nix-store-path" 2>/dev/null)" != "${app}" ]; then
                     mkdir -p "$dir"
