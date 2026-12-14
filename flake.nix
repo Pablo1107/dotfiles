@@ -507,8 +507,10 @@
               paths = [ jailed app ];
             };
           # Jailed with jail.nix: only its own config/data/cache dirs, the GE-Proton
-          # installs (read-only) and the game files (read-only) are visible. Network
-          # is on for umu's Steam runtime, the shader compiler and optional runtimes.
+          # installs (read-only) and the game files (read-only) are visible. No
+          # network: umu's Steam runtime, the shader compiler and the optional
+          # runtimes were installed beforehand, so in-launcher downloads and update
+          # checks fail. Re-add c.network temporarily to install or update them.
           # The launcher wants a writable install dir, so the release is copied to
           # ~/.local/share/vodka/app inside the jail on first run and after updates.
           vodka =
@@ -537,7 +539,7 @@
               jailed = jail "vodka" entry (_: [
                 c.gui
                 c.gpu
-                c.network
+                c.time-zone
                 # Wine/Proton window through host X (same reason as lichii).
                 c.unsafe-x11
                 c.open-urls-in-browser
@@ -554,7 +556,7 @@
                   gnutar gzip xz unzip umu-launcher glibcLocales
                 ]))
                 (c.set-env "LOCALE_ARCHIVE" "${pkgs.glibcLocales}/lib/locale/locale-archive")
-                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/vodka ~/.config/app.skuza.vodka ~/.local/share/vodka/umu ~/.local/share/app.skuza.vodka ~/.cache/vodka/umu ~/.cache/app.skuza.vodka'')
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/vodka ~/.config/app.skuza.vodka ~/.local/share/vodka/umu ~/.local/share/app.skuza.vodka ~/.cache/vodka/umu ~/.cache/vodka/nvidia ~/.cache/app.skuza.vodka'')
                 (c.rw-bind (c.noescape "~/.config/vodka") (c.noescape "~/.config/vodka"))
                 (c.rw-bind (c.noescape "~/.config/app.skuza.vodka") (c.noescape "~/.config/app.skuza.vodka"))
                 # App copy, saves (data/) and the Proton/Wine prefixes.
@@ -565,12 +567,27 @@
                 # umu's own Steam runtime, kept apart from the host's.
                 (c.rw-bind (c.noescape "~/.local/share/vodka/umu") (c.noescape "~/.local/share/umu"))
                 (c.rw-bind (c.noescape "~/.cache/vodka/umu") (c.noescape "~/.cache/umu"))
+                # Offline: skip umu's runtime update check without HTTP retries.
+                (c.set-env "UMU_RUNTIME_UPDATE" "0")
+                (c.set-env "UMU_HTTP_RETRIES" "0")
+                # NVIDIA's driver shader cache; VODKA's pipeline blobs lean on it, so
+                # without it most pipelines are rebuilt every run. No 1 GiB size cap.
+                (c.rw-bind (c.noescape "~/.cache/vodka/nvidia") (c.noescape "~/.cache/nvidia"))
+                (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
                 # linux/common.sh looks for GE-Proton here.
                 (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
                 (c.ro-bind game game)
                 # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
                 (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
                 (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                # GPU detection: the launcher runs /usr/bin/nvidia-smi, else reads
+                # /sys/class/drm/*/device and the driver's /sys/module version.
+                (c.runtime-deep-ro-bind "/run/current-system/sw/bin/nvidia-smi")
+                (c.unsafe-add-raw-args "--ro-bind-try /run/current-system/sw/bin/nvidia-smi /usr/bin/nvidia-smi")
+                (c.try-ro-bind "/sys/class/drm" "/sys/class/drm")
+                (c.try-ro-bind "/sys/module" "/sys/module")
+                # NVML needs it for the PCI bus id.
+                (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
                 # Gamepads / controllers.
                 (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
                 (c.try-ro-bind "/run/udev" "/run/udev")
