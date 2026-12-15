@@ -612,6 +612,60 @@
               meta = app.meta // { mainProgram = "vodka"; };
               paths = [ jailed desktop ];
             };
+          # Jailed with jail.nix: only its own config/state/data/cache dirs and the
+          # game files (read-only, same install as vodka) are visible. No network:
+          # the launcher's update check fails, updates are bumps of packages/nativ64.nix.
+          # Native Wayland (the AppImage bundles Qt's and SDL3's Wayland backends).
+          # No user D-Bus, so run-title.sh's systemd-run memory bound is skipped.
+          nativ64 =
+            let
+              jail = inputs.jail-nix.lib.init pkgs;
+              c = jail.combinators;
+              app = pkgs.callPackage ./packages/nativ64.nix { };
+              game = "/data/games/GTA6";
+              jailed = jail "nativ64" app (_: [
+                c.gui
+                c.gpu
+                c.time-zone
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/nativ64-launcher ~/.local/state/nativ64-launcher ~/.local/share/nativ64 ~/.cache/nativ64 ~/.cache/nativ64-nvidia'')
+                # Settings and presets.
+                (c.rw-bind (c.noescape "~/.config/nativ64-launcher") (c.noescape "~/.config/nativ64-launcher"))
+                # Logs, run history and larp's pipeline cache.
+                (c.rw-bind (c.noescape "~/.local/state/nativ64-launcher") (c.noescape "~/.local/state/nativ64-launcher"))
+                # Saves, backups and optional runtimes (DLSS-NR).
+                (c.rw-bind (c.noescape "~/.local/share/nativ64") (c.noescape "~/.local/share/nativ64"))
+                # vkx pipeline cache.
+                (c.rw-bind (c.noescape "~/.cache/nativ64") (c.noescape "~/.cache/nativ64"))
+                # NVIDIA's driver shader cache, kept apart from the host's, no size cap.
+                (c.rw-bind (c.noescape "~/.cache/nativ64-nvidia") (c.noescape "~/.cache/nvidia"))
+                (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
+                (c.ro-bind game game)
+                # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
+                (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                # Card detection reads /sys/class/drm/*/device; NVML the PCI bus id.
+                (c.try-ro-bind "/sys/class/drm" "/sys/class/drm")
+                (c.try-ro-bind "/sys/module" "/sys/module")
+                (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
+                # Gamepads / controllers (DualSense triggers, rumble, light bar over hidraw).
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
+                (c.try-ro-bind "/run/udev" "/run/udev")
+                (c.try-ro-bind "/sys/class/input" "/sys/class/input")
+                (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
+                (c.try-ro-bind "/sys/devices" "/sys/devices")
+                (c.add-runtime ''
+                  for d in /dev/hidraw*; do
+                    [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
+                  done
+                '')
+              ]);
+            in
+            pkgs.symlinkJoin {
+              inherit (app) name meta;
+              # First path wins on conflicts, so the jailed bin/ shadows the
+              # original; the desktop entry and icon come from the app.
+              paths = [ jailed app ];
+            };
         }
       ) // {
         "aarch64-linux" = {
