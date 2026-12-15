@@ -643,6 +643,9 @@
                 # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
                 (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
                 (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                # NGX checks the DLSS feature libraries' signatures against the CA
+                # bundle; without it DLSS fails with FeatureNotFound.
+                (c.runtime-deep-ro-bind "/etc/ssl")
                 # Card detection reads /sys/class/drm/*/device; NVML the PCI bus id.
                 (c.try-ro-bind "/sys/class/drm" "/sys/class/drm")
                 (c.try-ro-bind "/sys/module" "/sys/module")
