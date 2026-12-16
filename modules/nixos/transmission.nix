@@ -101,6 +101,11 @@ in {
         inherit nginxCfg;
         subdomain = "prowlarr";
         port = "9696";
+        # searches wait on every indexer; the default 60s cuts slow ones off with a 504
+        extraConfig = ''
+          proxy_read_timeout 300s;
+          proxy_send_timeout 300s;
+        '';
       } // createVirtualHosts {
         inherit nginxCfg;
         subdomain = "jellyfin";
