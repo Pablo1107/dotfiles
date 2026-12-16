@@ -507,10 +507,9 @@
               paths = [ jailed app ];
             };
           # Jailed with jail.nix: only its own config/data/cache dirs, the GE-Proton
-          # installs (read-only) and the game files (read-only) are visible. No
-          # network: umu's Steam runtime, the shader compiler and the optional
-          # runtimes were installed beforehand, so in-launcher downloads and update
-          # checks fail. Re-add c.network temporarily to install or update them.
+          # installs (read-only) and the game files (read-only) are visible. With
+          # network, so umu's Steam runtime, the shader compiler, the optional
+          # runtimes and the launcher's update check can download.
           # The launcher wants a writable install dir, so the release is copied to
           # ~/.local/share/vodka/app inside the jail on first run and after updates.
           vodka =
@@ -540,6 +539,7 @@
                 c.gui
                 c.gpu
                 c.time-zone
+                c.network
                 # Wine/Proton window through host X (same reason as lichii).
                 c.unsafe-x11
                 c.open-urls-in-browser
@@ -567,9 +567,6 @@
                 # umu's own Steam runtime, kept apart from the host's.
                 (c.rw-bind (c.noescape "~/.local/share/vodka/umu") (c.noescape "~/.local/share/umu"))
                 (c.rw-bind (c.noescape "~/.cache/vodka/umu") (c.noescape "~/.cache/umu"))
-                # Offline: skip umu's runtime update check without HTTP retries.
-                (c.set-env "UMU_RUNTIME_UPDATE" "0")
-                (c.set-env "UMU_HTTP_RETRIES" "0")
                 # NVIDIA's driver shader cache; VODKA's pipeline blobs lean on it, so
                 # without it most pipelines are rebuilt every run. No 1 GiB size cap.
                 (c.rw-bind (c.noescape "~/.cache/vodka/nvidia") (c.noescape "~/.cache/nvidia"))
