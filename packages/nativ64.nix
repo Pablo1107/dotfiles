@@ -5,11 +5,11 @@
 
 let
   pname = "nativ64";
-  version = "1.7.0";
+  version = "1.7.1";
 
   src = fetchurl {
     url = "https://git.gtahub.st/Panzanella/linux-native/releases/download/v${version}/nativ64-linux-${version}-x86_64.AppImage";
-    hash = "sha256-2pvINsmhm4lNcrZ+dxgbyiHtirfBfzwIwIQcbM+T0Do=";
+    hash = "sha256-jptk6GPQe5u2zLi8t9SEJxOyqQ9mYe6fzUmr2XxENVg=";
   };
 
   # The desktop entry (Exec=AppRun, so it's rewritten below) and icon live inside
