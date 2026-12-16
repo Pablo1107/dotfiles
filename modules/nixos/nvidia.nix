@@ -40,8 +40,8 @@ in
     hardware.graphics.enable = true;
     services.xserver.videoDrivers = [ "nvidia" ];
     hardware.nvidia = {
-      package = mkDefault config.boot.kernelPackages.nvidiaPackages.beta;
-      open = false;
+      package = mkDefault config.boot.kernelPackages.nvidiaPackages.production;
+      open = true;
       nvidiaSettings = true;
     };
     hardware.nvidia-container-toolkit.enable = true;

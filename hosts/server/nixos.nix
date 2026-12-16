@@ -68,6 +68,7 @@
 
     # the signed kernel only accepts the official nvidia/r8125/zfs modules
     hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.legacy_580;
+    hardware.nvidia.open = lib.mkForce false;
     virtualisation.virtualbox.host.enable = lib.mkForce false;
     programs.droidcam.enable = lib.mkForce false;
     hardware.xpadneo.enable = lib.mkForce false;
