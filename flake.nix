@@ -433,6 +433,8 @@
           # }).neovim;
         } // {
           somewm = pkgs.callPackage ./packages/somewm.nix { };
+          # Not jailed.
+          epic-games-launcher = pkgs.callPackage ./packages/epic-games-launcher.nix { };
           # Jailed with jail.nix: only the War of Dots replays, map images (read-only)
           # and ~/videos/wod-replays (read-write, seen as ~/Videos, the default
           # export dir) are visible. The app finds the replays through the fake

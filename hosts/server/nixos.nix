@@ -64,6 +64,7 @@
       enable = true;
       authorizedUsers = [ "pablo" ];
     };
+    environment.systemPackages = [ packages.epic-games-launcher ];
 
     # the signed kernel only accepts the official nvidia/r8125/zfs modules
     hardware.nvidia.package = lib.mkForce config.boot.kernelPackages.nvidiaPackages.legacy_580;

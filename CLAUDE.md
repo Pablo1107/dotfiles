@@ -38,3 +38,17 @@ nix-prefetch-url https://git.gtahub.st/Panzanella/linux-native/releases/download
 ```
 
 The jailed wrapper lives in `flake.nix` (`packages.nativ64`). Check it with `nix run .#nativ64 -- --self-check` (reads no game files).
+
+## Updating `packages/epic-games-launcher.nix`
+
+The public download URL is unversioned; it redirects to a versioned build URL, which is what the package pins. Find the current one with:
+
+```sh
+curl -sI https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.AppImage | grep -i ^location
+```
+
+It looks like `.../Builds/EGLv2/<version>%2B<build>/Linux/EpicGamesLauncher-x86_64.AppImage`. Set `version` and `build` from it, then get the hash with:
+
+```sh
+nix-prefetch-url '<that url>' | xargs nix hash convert --hash-algo sha256 --to sri
+```
