@@ -507,12 +507,13 @@
               paths = [ jailed app ];
             };
           # Jailed with jail.nix: only its own config/data/cache dirs, the GE-Proton
-          # installs (read-only) and the game files (read-only) are visible. With
-          # network, so umu's Steam runtime, the shader compiler, the optional
-          # runtimes and the launcher's update check can download.
+          # installs (read-only) and the game files (read-only) are visible. No
+          # network by default: umu's Steam runtime, the shader compiler and the
+          # optional runtimes must already be installed, and in-launcher downloads
+          # and update checks fail. vodka.override { network = true; } allows them.
           # The launcher wants a writable install dir, so the release is copied to
           # ~/.local/share/vodka/app inside the jail on first run and after updates.
-          vodka =
+          vodka = pkgs.lib.makeOverridable ({ network ? false }:
             let
               jail = inputs.jail-nix.lib.init pkgs;
               c = jail.combinators;
@@ -539,7 +540,6 @@
                 c.gui
                 c.gpu
                 c.time-zone
-                c.network
                 # Wine/Proton window through host X (same reason as lichii).
                 c.unsafe-x11
                 c.open-urls-in-browser
@@ -567,10 +567,19 @@
                 # umu's own Steam runtime, kept apart from the host's.
                 (c.rw-bind (c.noescape "~/.local/share/vodka/umu") (c.noescape "~/.local/share/umu"))
                 (c.rw-bind (c.noescape "~/.cache/vodka/umu") (c.noescape "~/.cache/umu"))
+              ] ++ (if network then [
+                c.network
+              ] else [
+                # Offline: skip umu's runtime update check without HTTP retries.
+                (c.set-env "UMU_RUNTIME_UPDATE" "0")
+                (c.set-env "UMU_HTTP_RETRIES" "0")
+              ]) ++ [
                 # NVIDIA's driver shader cache; VODKA's pipeline blobs lean on it, so
                 # without it most pipelines are rebuilt every run. No 1 GiB size cap.
                 (c.rw-bind (c.noescape "~/.cache/vodka/nvidia") (c.noescape "~/.cache/nvidia"))
                 (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
+                # Proton's nvcuda.dll bridge to the host CUDA driver.
+                (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
                 # linux/common.sh looks for GE-Proton here.
                 (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
                 (c.ro-bind game game)
@@ -618,19 +627,20 @@
               inherit (app) name;
               meta = app.meta // { mainProgram = "vodka"; };
               paths = [ jailed desktop ];
-            };
+            }) { };
           # Jailed with jail.nix: only its own config/state/data/cache dirs and the
-          # game files (read-only, same install as vodka) are visible. No network:
-          # the launcher's update check fails, updates are bumps of packages/nativ64.nix.
+          # game files (read-only, same install as vodka) are visible. No network by
+          # default: the launcher's update check fails, updates are bumps of
+          # packages/nativ64.nix. nativ64.override { network = true; } allows it.
           # Native Wayland (the AppImage bundles Qt's and SDL3's Wayland backends).
           # No user D-Bus, so run-title.sh's systemd-run memory bound is skipped.
-          nativ64 =
+          nativ64 = pkgs.lib.makeOverridable ({ network ? false }:
             let
               jail = inputs.jail-nix.lib.init pkgs;
               c = jail.combinators;
               app = pkgs.callPackage ./packages/nativ64.nix { };
               game = "/data/games/GTA6";
-              jailed = jail "nativ64" app (_: [
+              jailed = jail "nativ64" app (_: pkgs.lib.optionals network [ c.network ] ++ [
                 c.gui
                 c.gpu
                 c.time-zone
@@ -675,7 +685,11 @@
               # First path wins on conflicts, so the jailed bin/ shadows the
               # original; the desktop entry and icon come from the app.
               paths = [ jailed app ];
-            };
+            }) { };
+          # Same jails with network, for installing runtimes or updating:
+          # nix run .#vodka-online
+          vodka-online = self.packages.${system}.vodka.override { network = true; };
+          nativ64-online = self.packages.${system}.nativ64.override { network = true; };
         }
       ) // {
         "aarch64-linux" = {
