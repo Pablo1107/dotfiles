@@ -581,8 +581,18 @@
                 # /sys/class/drm/*/device and the driver's /sys/module version.
                 (c.runtime-deep-ro-bind "/run/current-system/sw/bin/nvidia-smi")
                 (c.unsafe-add-raw-args "--ro-bind-try /run/current-system/sw/bin/nvidia-smi /usr/bin/nvidia-smi")
-                (c.try-ro-bind "/sys/class/drm" "/sys/class/drm")
+                # It only queries nvidia-smi (name, VRAM) when it sees a single card,
+                # so list just the NVIDIA ones; the iGPU stays usable via /dev/dri.
+                (c.add-runtime ''
+                  RUNTIME_ARGS+=(--tmpfs /sys/class/drm)
+                  for card in /sys/class/drm/card[0-9]*; do
+                    [[ $card == *-* ]] && continue
+                    [ "$(cat "$card/device/vendor" 2>/dev/null)" = 0x10de ] || continue
+                    RUNTIME_ARGS+=(--symlink "$(${pkgs.coreutils}/bin/realpath "$card")" "$card")
+                  done
+                '')
                 (c.try-ro-bind "/sys/module" "/sys/module")
+                (c.runtime-deep-ro-bind "/etc/os-release")
                 # NVML needs it for the PCI bus id.
                 (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
                 # Gamepads / controllers.
