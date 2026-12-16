@@ -60,6 +60,9 @@
   # Boot "eac-gaming" from the boot menu only when playing EAC games
   specialisation.eac-gaming.configuration = { config, ... }: {
     cachyos-eac.enable = true;
+    # list these entries after all the plain generations instead of mixed in
+    # with them (the EAC kernel's higher version sorts it above its parent)
+    boot.loader.systemd-boot.sortKey = "nixos-eac-gaming";
     services.easyanticheat-eos = {
       enable = true;
       authorizedUsers = [ "pablo" ];
