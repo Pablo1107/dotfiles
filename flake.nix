@@ -646,6 +646,10 @@
                 c.gui
                 c.gpu
                 c.time-zone
+                # The launcher's links (issues, docs) go through the AppImage's
+                # xdg-open, which falls back to $BROWSER; only http(s) URLs reach
+                # the host browser.
+                c.open-urls-in-browser
                 (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/nativ64-launcher ~/.local/state/nativ64-launcher ~/.local/share/nativ64 ~/.cache/nativ64 ~/.cache/nativ64-nvidia'')
                 # Settings and presets.
                 (c.rw-bind (c.noescape "~/.config/nativ64-launcher") (c.noescape "~/.config/nativ64-launcher"))
