@@ -52,3 +52,22 @@ It looks like `.../Builds/EGLv2/<version>%2B<build>/Linux/EpicGamesLauncher-x86_
 ```sh
 nix-prefetch-url '<that url>' | xargs nix hash convert --hash-algo sha256 --to sri
 ```
+
+## Updating `packages/vodka-coop.nix`
+
+4PlayersCoop's `vodka-coop.exe` is a patched VODKA build, so it is paired with the VODKA release it targets (`upstream.vodka` in the zip's `PROVENANCE.json`), not with `packages/vodka.nix`. On a bump, set `version` and, if the target changed, `vodkaVersion`, then update both hashes (unpacked):
+
+```sh
+nix-prefetch-url --unpack https://github.com/vyksav/4PlayersCoop/releases/download/v<version>/4PlayersCoop-v<version>-Windows-x64.zip | xargs nix hash convert --hash-algo sha256 --to sri
+nix-prefetch-url --unpack https://github.com/skuza-oss/vodka/releases/download/v<vodkaVersion>/vodka-win64.zip | xargs nix hash convert --hash-algo sha256 --to sri
+```
+
+`packages/vodka-coop-play.sh` ports the zip's `scripts/launch-coop.ps1`; diff that script against the previous release and carry over changes (env variables, arguments, game timestamp). The jailed wrapper lives in `flake.nix` (`packages.vodka-coop`). Check it with `nix run .#vodka-coop -- --check` (starts no game).
+
+## `packages/streamline.nix`
+
+Pins NVIDIA Streamline to 2.12 because vkd3d-proton breaks with later versions. The `vodka` and `vodka-coop` jails mount it and set `LARP_STREAMLINE_DIR` to it, which overrides the newer Streamline the VODKA launcher downloads into `~/.local/share/vodka/app/streamline`. The launcher only passes the override on while that folder exists, so keep its Streamline runtime installed. Hash for a different version:
+
+```sh
+nix-prefetch-url --unpack https://github.com/NVIDIA-RTX/Streamline/releases/download/v<version>/streamline-sdk-v<version>.zip | xargs nix hash convert --hash-algo sha256 --to sri
+```

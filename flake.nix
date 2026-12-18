@@ -520,6 +520,7 @@
               jail = inputs.jail-nix.lib.init pkgs;
               c = jail.combinators;
               app = pkgs.callPackage ./packages/vodka.nix { };
+              streamline = pkgs.callPackage ./packages/streamline.nix { };
               game = "/data/games/GTA6";
               entry = pkgs.writeShellApplication {
                 name = "vodka";
@@ -576,12 +577,19 @@
                 (c.set-env "UMU_RUNTIME_UPDATE" "0")
                 (c.set-env "UMU_HTTP_RETRIES" "0")
               ]) ++ [
+                # protonfixes' upscaler upgrades fetch a DLSS/Streamline/FSR manifest
+                # every launch; VODKA brings its own DLLs.
+                (c.set-env "PROTONFIXES_DISABLE_UPSCALERS" "1")
                 # NVIDIA's driver shader cache; VODKA's pipeline blobs lean on it, so
                 # without it most pipelines are rebuilt every run. No 1 GiB size cap.
                 (c.rw-bind (c.noescape "~/.cache/vodka/nvidia") (c.noescape "~/.cache/nvidia"))
                 (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
                 # Proton's nvcuda.dll bridge to the host CUDA driver.
                 (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
+                # Streamline 2.12 instead of the launcher's newer download, which
+                # vkd3d-proton mishandles (packages/streamline.nix).
+                (c.ro-bind "${streamline}" "${streamline}")
+                (c.set-env "LARP_STREAMLINE_DIR" "${streamline}")
                 # linux/common.sh looks for GE-Proton here.
                 (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
                 (c.ro-bind game game)
@@ -628,6 +636,116 @@
             pkgs.symlinkJoin {
               inherit (app) name;
               meta = app.meta // { mainProgram = "vodka"; };
+              paths = [ jailed desktop ];
+            }) { };
+          # 4PlayersCoop, jailed like vodka. It shares vodka's files: saves (data/),
+          # the Proton prefix and umu runtime (read-write), launcher-config.json and
+          # the optional runtimes in ~/.local/share/vodka/app (read-only). Its own
+          # pipeline cache is ~/.cache/vodka-coop. Don't run it while vodka is
+          # running: they share the prefix, and the jails can't see each other.
+          # The release is copied to ~/.local/share/vodka-coop/app (ScriptHook VI
+          # writes its logs and coop.ini under runtime/), keeping coop.ini on updates.
+          # Run vodka once first (game path, Proton prefix, shader compiler).
+          # nix run .#vodka-coop -- --check checks the setup without starting the game.
+          vodka-coop = pkgs.lib.makeOverridable ({ network ? false }:
+            let
+              jail = inputs.jail-nix.lib.init pkgs;
+              c = jail.combinators;
+              app = pkgs.callPackage ./packages/vodka-coop.nix { };
+              streamline = pkgs.callPackage ./packages/streamline.nix { };
+              game = "/data/games/GTA6";
+              entry = pkgs.writeShellApplication {
+                name = "vodka-coop";
+                runtimeInputs = [ pkgs.coreutils ];
+                text = ''
+                  dir=~/.local/share/vodka-coop/app
+                  if [ "$(cat "$dir/.nix-store-path" 2>/dev/null)" != "${app}" ]; then
+                    ini=$dir/runtime/shvi/coop.ini
+                    [ ! -f "$ini" ] || cp "$ini" ~/.local/share/vodka-coop/coop.ini.keep
+                    mkdir -p "$dir"
+                    cp -rfT ${app}/share/vodka-coop "$dir"
+                    chmod -R u+w "$dir"
+                    [ ! -f ~/.local/share/vodka-coop/coop.ini.keep ] || mv ~/.local/share/vodka-coop/coop.ini.keep "$ini"
+                    echo "${app}" > "$dir/.nix-store-path"
+                  fi
+                  exec bash "$dir/linux/play-coop.sh" "$@"
+                '';
+              };
+              jailed = jail "vodka-coop" entry (_: [
+                c.gui
+                c.gpu
+                c.time-zone
+                # Wine/Proton window through host X (same reason as lichii).
+                c.unsafe-x11
+                # The scripts run as /bin/bash and resolve paths with /usr/bin/realpath.
+                (c.ro-bind "${pkgs.bash}/bin/bash" "/bin/bash")
+                (c.ro-bind "${pkgs.coreutils}/bin/realpath" "/usr/bin/realpath")
+                # Used by play-coop.sh and linux/run.sh, and umu-run for Proton.
+                (c.add-pkg-deps (with pkgs; [
+                  bash gnugrep gnused gawk findutils which coreutils umu-launcher glibcLocales
+                ]))
+                (c.set-env "LOCALE_ARCHIVE" "${pkgs.glibcLocales}/lib/locale/locale-archive")
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/vodka-coop ~/.cache/vodka-coop ~/.local/share/vodka/data ~/.local/share/vodka/proton ~/.local/share/vodka/umu ~/.cache/vodka/umu ~/.cache/vodka/nvidia ~/.config/vodka ~/.local/share/vodka/app'')
+                # App copy (ScriptHook VI logs, coop.ini) and the co-op pipeline cache.
+                (c.rw-bind (c.noescape "~/.local/share/vodka-coop") (c.noescape "~/.local/share/vodka-coop"))
+                (c.rw-bind (c.noescape "~/.cache/vodka-coop") (c.noescape "~/.cache/vodka-coop"))
+                # vodka's saves, bindings.ini and coop-input.cfg.
+                (c.rw-bind (c.noescape "~/.local/share/vodka/data") (c.noescape "~/.local/share/vodka/data"))
+                # vodka's Proton prefix (it has the shader compiler).
+                (c.rw-bind (c.noescape "~/.local/share/vodka/proton") (c.noescape "~/.local/share/vodka/proton"))
+                (c.rw-bind (c.noescape "~/.local/share/vodka/umu") (c.noescape "~/.local/share/umu"))
+                (c.rw-bind (c.noescape "~/.cache/vodka/umu") (c.noescape "~/.cache/umu"))
+                # launcher-config.json, and DLSS, FSR, Streamline, MFG from vodka's install.
+                (c.ro-bind (c.noescape "~/.config/vodka") (c.noescape "~/.config/vodka"))
+                (c.ro-bind (c.noescape "~/.local/share/vodka/app") (c.noescape "~/.local/share/vodka/app"))
+              ] ++ (if network then [
+                c.network
+              ] else [
+                # Offline: skip umu's runtime update check without HTTP retries.
+                (c.set-env "UMU_RUNTIME_UPDATE" "0")
+                (c.set-env "UMU_HTTP_RETRIES" "0")
+              ]) ++ [
+                # protonfixes' upscaler upgrades fetch a DLSS/Streamline/FSR manifest
+                # every launch; VODKA brings its own DLLs.
+                (c.set-env "PROTONFIXES_DISABLE_UPSCALERS" "1")
+                # NVIDIA's driver shader cache, shared with vodka, no size cap.
+                (c.rw-bind (c.noescape "~/.cache/vodka/nvidia") (c.noescape "~/.cache/nvidia"))
+                (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
+                (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
+                # Streamline 2.12 instead of the launcher's newer download, which
+                # vkd3d-proton mishandles (packages/streamline.nix).
+                (c.ro-bind "${streamline}" "${streamline}")
+                (c.set-env "LARP_STREAMLINE_DIR" "${streamline}")
+                (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
+                (c.ro-bind game game)
+                # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
+                (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                (c.try-ro-bind "/sys/module" "/sys/module")
+                (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
+                # Up to four gamepads; the PlayStation ones are read over hidraw.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
+                (c.try-ro-bind "/run/udev" "/run/udev")
+                (c.try-ro-bind "/sys/class/input" "/sys/class/input")
+                (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
+                (c.try-ro-bind "/sys/devices" "/sys/devices")
+                (c.add-runtime ''
+                  for d in /dev/hidraw*; do
+                    [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
+                  done
+                '')
+              ]);
+              desktop = pkgs.makeDesktopItem {
+                name = "vodka-coop";
+                desktopName = "VODKA 4PlayersCoop";
+                exec = "vodka-coop";
+                terminal = true;
+                categories = [ "Game" ];
+              };
+            in
+            pkgs.symlinkJoin {
+              inherit (app) name;
+              meta = app.meta // { mainProgram = "vodka-coop"; };
               paths = [ jailed desktop ];
             }) { };
           # Jailed with jail.nix: only its own config/state/data/cache dirs and the
@@ -695,6 +813,7 @@
           # Same jails with network, for installing runtimes or updating:
           # nix run .#vodka-online
           vodka-online = self.packages.${system}.vodka.override { network = true; };
+          vodka-coop-online = self.packages.${system}.vodka-coop.override { network = true; };
           nativ64-online = self.packages.${system}.nativ64.override { network = true; };
         }
       ) // {
