@@ -5,11 +5,11 @@
 
 let
   pname = "more-of-dots";
-  version = "2.5.0";
+  version = "2.7.4";
 
   src = fetchurl {
     url = "https://github.com/aexer0e/more-of-dots/releases/download/v${version}/More.of.Dots_${version}_amd64.AppImage";
-    hash = "sha256-6UGS5zD9s8XRkVgrm9v6QqLgxP3aCidox1+DfdwK1CY=";
+    hash = "sha256-mfm0DPwXAPbVBB8tehYTy89m2+OCsYxxRT3jMQst3IE=";
   };
 
   contents = appimageTools.extractType2 { inherit pname version src; };
