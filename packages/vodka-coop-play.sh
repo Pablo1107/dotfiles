@@ -123,8 +123,8 @@ if [[ -n $stream_budget ]]; then args+=(--stream-budget "$stream_budget"); fi
 args+=(--)
 if [[ $skip_intro != false ]]; then args+=(-skipToIIS); fi
 
-echo '4PlayersCoop for VODKA v0.7.3 (by @vyksav)'
-echo 'Open Co-op Menu in-game: F8 (Keyboard) | RB/R1 + D-Pad Left or L3 + R3 (Controller)'
+echo "4PlayersCoop $(@jq@ -r .version "$root/PROVENANCE.json") for VODKA v0.7.3 (by @vyksav)"
+echo 'Open Co-op Menu in-game with F8 or LB/L1 + D-pad Left (default controller shortcut)'
 printf 'Game:   %s (%s)\nData:   %s\nLogs:   %s.out.log / %s.err.log\n' "$title" "$console" "$data" "$log" "$log"
 
 started=$(date +%s)

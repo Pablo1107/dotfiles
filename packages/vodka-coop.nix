@@ -14,12 +14,12 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "vodka-coop";
-  version = "2.0.1";
+  version = "2.1.0";
 
   src = fetchzip {
     url = "https://github.com/vyksav/4PlayersCoop/releases/download/v${finalAttrs.version}/4PlayersCoop-v${finalAttrs.version}-Windows-x64.zip";
     stripRoot = false;
-    hash = "sha256-j+MIWTYIRrKLjXbVL87ae4XU9X9KDe7+pc1XdMLO5e8=";
+    hash = "sha256-KYCTWOXqCfNcXX5L+I+qGZ9d13l7OoJDk6HRBdsyyhk=";
   };
 
   # The VODKA release the mod's host is built from (PROVENANCE.json, upstream.vodka).
