@@ -521,7 +521,7 @@
               c = jail.combinators;
               app = pkgs.callPackage ./packages/vodka.nix { };
               streamline = pkgs.callPackage ./packages/streamline.nix { };
-              game = "/data/games/GTA6";
+              game = c.noescape "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
               entry = pkgs.writeShellApplication {
                 name = "vodka";
                 runtimeInputs = [ pkgs.coreutils ];
@@ -653,7 +653,7 @@
               c = jail.combinators;
               app = pkgs.callPackage ./packages/vodka-coop.nix { };
               streamline = pkgs.callPackage ./packages/streamline.nix { };
-              game = "/data/games/GTA6";
+              game = c.noescape "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
               entry = pkgs.writeShellApplication {
                 name = "vodka-coop";
                 runtimeInputs = [ pkgs.coreutils ];
@@ -759,7 +759,7 @@
               jail = inputs.jail-nix.lib.init pkgs;
               c = jail.combinators;
               app = pkgs.callPackage ./packages/nativ64.nix { };
-              game = "/data/games/GTA6";
+              game = c.noescape "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
               jailed = jail "nativ64" app (_: pkgs.lib.optionals network [ c.network ] ++ [
                 c.gui
                 c.gpu
