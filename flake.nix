@@ -750,6 +750,65 @@
               meta = app.meta // { mainProgram = "vodka-coop"; };
               paths = [ jailed desktop ];
             }) { };
+          # Mission & Moments Replay's "Get lists.cmd" (tools/get-lists.ps1), run
+          # with PowerShell 7 and the Linux vicerpf instead of Windows PowerShell and
+          # its vicerpf.exe download. Jailed with jail.nix: the game (read-only) and
+          # the mod's folder (read-write; it writes only game/) are visible. Network
+          # is on for the shared scene names from GitHub (asked before download);
+          # vodka-get-lists.override { network = false; } skips them (-NoNames).
+          vodka-get-lists = pkgs.lib.makeOverridable ({ network ? true }:
+            let
+              jail = inputs.jail-nix.lib.init pkgs;
+              c = jail.combinators;
+              vicerpf = pkgs.callPackage ./packages/vicerpf.nix { };
+              game = c.noescape "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
+              mod = c.noescape "~/.local/share/vodka/app/mods/MissionReplay";
+              # Windows paths, cmd.exe for a byte-exact "vicerpf cat" and
+              # System.Drawing (Windows only on .NET) for the recap pictures. On
+              # PowerShell 7 -ReferencedAssemblies replaces the default references.
+              patch = pkgs.writeText "get-lists-linux.sed" ''
+                s|^Add-Type -ReferencedAssemblies System.Xml -TypeDefinition|Add-Type -TypeDefinition|
+                /^\$startsIn = /s|\\|/|g
+                /^\$rulesIn = /s|\\|/|g
+                s|'data\\ttdb\\ui\\ttdb_ui.ttpf'|'data/ttdb/ui/ttdb_ui.ttpf'|
+                /Add-Type -AssemblyName System.Drawing/d
+                s|Set-Content \$bat "@|Set-Content $bat "|
+                s|& \$env:ComSpec /d /c .*|\& sh $bat|
+                /\$big = \[Drawing.Image\]/c\            \& magick $found.FullName -resize '512x256!' $png
+                /\$small = New-Object Drawing.Bitmap/d
+                /\$small.Save(/d
+                s|^            \$small.Dispose(); \$big.Dispose(); \$pictures++|            $pictures++|
+              '';
+              entry = pkgs.writeShellApplication {
+                name = "vodka-get-lists";
+                runtimeInputs = with pkgs; [ coreutils gnused gnugrep powershell ];
+                text = ''
+                  mod=~/.local/share/vodka/app/mods/MissionReplay
+                  # A copy in tools/ next to missions.txt; ../names.txt is the mod's.
+                  work=$(mktemp -d)
+                  mkdir "$work/tools"
+                  sed -f ${patch} "$mod/tools/get-lists.ps1" > "$work/tools/get-lists.ps1"
+                  if grep -qF -e ComSpec -e Drawing. -e ReferencedAssemblies -e "pack\\" -e "data\\" "$work/tools/get-lists.ps1"; then
+                    echo "get-lists.ps1 changed upstream; update the patch in flake.nix (vodka-get-lists)." >&2
+                    exit 1
+                  fi
+                  cp "$mod/tools/missions.txt" "$work/tools/"
+                  [ ! -e "$mod/names.txt" ] || ln -s "$mod/names.txt" "$work/names.txt"
+                  pwsh -NoProfile -File "$work/tools/get-lists.ps1" \
+                    -Game ~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK -Vicerpf ${vicerpf}/bin/vicerpf \
+                    -Out "$mod/game" ${pkgs.lib.optionalString (!network) "-NoNames"} "$@"
+                '';
+              };
+            in
+            jail "vodka-get-lists" entry (_: [
+              c.time-zone
+              (c.add-pkg-deps (with pkgs; [ bash coreutils imagemagick ]))
+              (c.set-env "POWERSHELL_TELEMETRY_OPTOUT" "1")
+              (c.set-env "POWERSHELL_UPDATECHECK" "Off")
+              (c.set-env "DOTNET_CLI_TELEMETRY_OPTOUT" "1")
+              (c.ro-bind game game)
+              (c.rw-bind mod mod)
+            ] ++ pkgs.lib.optional network c.network)) { };
           # Jailed with jail.nix: only its own config/state/data/cache dirs and the
           # game files (read-only, same install as vodka) are visible. No network by
           # default: the launcher's update check fails, updates are bumps of
