@@ -586,10 +586,11 @@
                 (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
                 # Proton's nvcuda.dll bridge to the host CUDA driver.
                 (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
+                # Temporarily disabled: uses the launcher's own Streamline download.
                 # Streamline 2.12 instead of the launcher's newer download, which
                 # vkd3d-proton mishandles (packages/streamline.nix).
-                (c.ro-bind "${streamline}" "${streamline}")
-                (c.set-env "LARP_STREAMLINE_DIR" "${streamline}")
+                # (c.ro-bind "${streamline}" "${streamline}")
+                # (c.set-env "LARP_STREAMLINE_DIR" "${streamline}")
                 # linux/common.sh looks for GE-Proton here.
                 (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
                 (c.ro-bind game game)
@@ -712,10 +713,11 @@
                 (c.rw-bind (c.noescape "~/.cache/vodka/nvidia") (c.noescape "~/.cache/nvidia"))
                 (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
                 (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
+                # Temporarily disabled: uses the launcher's own Streamline download.
                 # Streamline 2.12 instead of the launcher's newer download, which
                 # vkd3d-proton mishandles (packages/streamline.nix).
-                (c.ro-bind "${streamline}" "${streamline}")
-                (c.set-env "LARP_STREAMLINE_DIR" "${streamline}")
+                # (c.ro-bind "${streamline}" "${streamline}")
+                # (c.set-env "LARP_STREAMLINE_DIR" "${streamline}")
                 (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
                 (c.ro-bind game game)
                 # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
