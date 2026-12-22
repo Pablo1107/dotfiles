@@ -23,29 +23,29 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "vodka";
-  version = "0.9.0-rc.4";
+  version = "0.9.0";
 
   src = fetchFromGitHub {
     owner = "skuza-oss";
     repo = "vodka";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MBag6kneSYhjQQrqYKjSIE7bxE1/oCI0wQSbAj3wOjA=";
+    hash = "sha256-evFoLsNCdO1joh1R5ZhCrKk+cQpZ7oMpjFy813g2Tos=";
   };
 
   runtime = fetchzip {
     url = "https://github.com/skuza-oss/vodka/releases/download/v${finalAttrs.version}/vodka-win64.zip";
     stripRoot = false;
-    hash = "sha256-jn8kkx7qFJZwft1R0U9jSVzttbiq3HBrZYzzj98Y42I=";
+    hash = "sha256-zwLDW+RKho7vlnCsOAHTTKBV3o7iayguHTD1Vns4q7M=";
   };
 
   # Release identity stamped into vodka.exe (strings vodka.exe | grep VODKA-BUILD-ID).
   # The launcher only restores shader declarations for a runtime of its own build.
-  buildId = "2c103816123d-20261221092106";
-  sourceCommit = "2c103816123d2fb1e4d79acba11674e3e5d9d4dc";
+  buildId = "e71f45ab581e-20261222045308";
+  sourceCommit = "e71f45ab581e2a6e4562e3dd4413ee72a29add5b";
 
   cargoRoot = "launcher/src-tauri";
   buildAndTestSubdir = finalAttrs.cargoRoot;
-  cargoHash = "sha256-lWASJPkVslgzSIx207TRRQZKtYG2pepLdWpOem8K2nQ=";
+  cargoHash = "sha256-LPUob7/q5p4w4v3acuL1a0Rgfim2Rp4nOXvKI08MPa0=";
 
   pnpmRoot = "launcher";
   # Upstream pins storeDir to .pnpm-store, which overrides the prefetched store.
