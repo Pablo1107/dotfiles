@@ -103,8 +103,6 @@ in
                   ${pkgs.systemd}/bin/systemctl stop openrgb 2>/dev/null || true
                   ${pkgs.systemd}/bin/systemctl stop podman-steam-headless 2>/dev/null || true
                   ${pkgs.systemd}/bin/systemctl stop podman-openedai-vision 2>/dev/null || true
-                  ${pkgs.systemd}/bin/systemctl stop shared.mount 2>/dev/null || true
-                  ${pkgs.systemd}/bin/systemctl stop qemu-nbd-connect.service 2>/dev/null || true
 
                   # Avoid race condition
                   sleep 2
@@ -132,8 +130,6 @@ in
                   ${pkgs.systemd}/bin/systemctl start openrgb 2>/dev/null || true
                   ${pkgs.systemd}/bin/systemctl start podman-steam-headless 2>/dev/null || true
                   ${pkgs.systemd}/bin/systemctl start podman-openedai-vision 2>/dev/null || true
-                  ${pkgs.systemd}/bin/systemctl start shared.mount 2>/dev/null || true
-                  ${pkgs.systemd}/bin/systemctl start qemu-nbd-connect.service 2>/dev/null || true
                   ;;
               esac
             '';
