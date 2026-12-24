@@ -22,6 +22,16 @@ nix-prefetch-url --unpack https://git.gtahub.st/AlphaJack/vodka_backup/releases/
 
 The jailed wrapper lives in `flake.nix` (`packages.vodka`). On first run after a bump it re-copies the release into `~/.local/share/vodka/app` (the launcher needs a writable install dir).
 
+## Updating `packages/larp-more-better.nix`
+
+Windows-only release (the backup option if VODKA stops). Bump `version`, then update the hash (unpacked) and compare the zip against the SHA-256 in the release notes:
+
+```sh
+nix-prefetch-url --unpack https://github.com/larp-more-better/larp-more-better/releases/download/v<version>/LarpMoreBetter-<version>.zip | xargs nix hash convert --hash-algo sha256 --to sri
+```
+
+The package also fetches Microsoft's `d3dcompiler_47.dll` (the engine imports it), which needs no change on a bump. The jailed wrapper lives in `flake.nix` (`packages.larp-more-better`) and runs `larp-launcher.exe` through umu with the newest GE-Proton. Check it with `nix run .#larp-more-better -- --hardware-json` (no GUI, reads no game files).
+
 ## Updating `packages/nativ64.nix`
 
 Bump `version`, then get the new hash (SRI) with:

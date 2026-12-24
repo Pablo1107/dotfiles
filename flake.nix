@@ -750,6 +750,115 @@
               meta = app.meta // { mainProgram = "vodka-coop"; };
               paths = [ jailed desktop ];
             }) { };
+          # larp-more-better, jailed like vodka: only its own data/cache dirs, the
+          # GE-Proton installs (read-only) and the game files (read-only) are
+          # visible. It's Windows-only, so larp-launcher.exe runs through umu with
+          # the newest GE-Proton (or PROTONPATH) in its own prefix. No network by
+          # default: umu's Steam runtime must already be installed (first run:
+          # larp-more-better.override { network = true; }), update checks fail.
+          # The launcher keeps lmb.toml, data/ and logs/ next to itself, so the
+          # release is copied to ~/.local/share/larp-more-better/app on first run
+          # and after updates. Pick the game folder in the launcher (Z:\home\...).
+          larp-more-better = pkgs.lib.makeOverridable ({ network ? false }:
+            let
+              jail = inputs.jail-nix.lib.init pkgs;
+              c = jail.combinators;
+              app = pkgs.callPackage ./packages/larp-more-better.nix { };
+              game = c.noescape "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
+              entry = pkgs.writeShellApplication {
+                name = "larp-more-better";
+                runtimeInputs = with pkgs; [ coreutils findutils umu-launcher ];
+                text = ''
+                  base=~/.local/share/larp-more-better
+                  dir=$base/app
+                  if [ "$(cat "$dir/.nix-store-path" 2>/dev/null)" != "${app}" ]; then
+                    mkdir -p "$dir"
+                    cp -rfT ${app}/share/larp-more-better "$dir"
+                    chmod -R u+w "$dir"
+                    echo "${app}" > "$dir/.nix-store-path"
+                  fi
+                  if [ -z "''${PROTONPATH:-}" ]; then
+                    PROTONPATH=$(find ~/.local/share/Steam/compatibilitytools.d -mindepth 1 -maxdepth 1 -name 'GE-Proton*' | sort -V | tail -n1)
+                    [ -n "$PROTONPATH" ] || { echo 'larp-more-better: no GE-Proton in ~/.local/share/Steam/compatibilitytools.d' >&2; exit 1; }
+                  fi
+                  export PROTONPATH WINEPREFIX=$base/proton GAMEID=umu-default
+                  export STEAM_COMPAT_INSTALL_PATH=$dir
+                  # bin/d3dcompiler_47.dll is Microsoft's, not Proton's builtin.
+                  export WINEDLLOVERRIDES="''${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3dcompiler_47=n"
+                  export VKD3D_CONFIG=''${VKD3D_CONFIG-pipeline_library_app_cache}
+                  mkdir -p "$WINEPREFIX"
+                  cd "$dir"
+                  # A Windows path keeps GE-Proton from routing it through a GUI shim.
+                  exec umu-run "Z:''${dir//\//\\}\\larp-launcher.exe" "$@"
+                '';
+              };
+              jailed = jail "larp-more-better" entry (_: [
+                c.gui
+                c.gpu
+                c.time-zone
+                # Wine/Proton window through host X (same reason as lichii).
+                c.unsafe-x11
+                c.open-urls-in-browser
+                # Wine's winebrowser opens links with xdg-open.
+                (c.add-pkg-deps [ (pkgs.writeShellScriptBin "xdg-open" ''exec browserchannel "$@"'') ])
+                (c.ro-bind "${pkgs.bash}/bin/bash" "/bin/bash")
+                (c.add-pkg-deps (with pkgs; [
+                  bash coreutils gnugrep gnused gawk findutils which umu-launcher glibcLocales
+                ]))
+                (c.set-env "LOCALE_ARCHIVE" "${pkgs.glibcLocales}/lib/locale/locale-archive")
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/larp-more-better/umu ~/.cache/larp-more-better/umu ~/.cache/larp-more-better/nvidia'')
+                # App copy (lmb.toml, saves, logs, shader cache) and the Proton prefix.
+                (c.rw-bind (c.noescape "~/.local/share/larp-more-better") (c.noescape "~/.local/share/larp-more-better"))
+                (c.rw-bind (c.noescape "~/.cache/larp-more-better") (c.noescape "~/.cache/larp-more-better"))
+                # umu's own Steam runtime, kept apart from the host's.
+                (c.rw-bind (c.noescape "~/.local/share/larp-more-better/umu") (c.noescape "~/.local/share/umu"))
+                (c.rw-bind (c.noescape "~/.cache/larp-more-better/umu") (c.noescape "~/.cache/umu"))
+              ] ++ (if network then [
+                c.network
+              ] else [
+                # Offline: skip umu's runtime update check without HTTP retries.
+                (c.set-env "UMU_RUNTIME_UPDATE" "0")
+                (c.set-env "UMU_HTTP_RETRIES" "0")
+              ]) ++ [
+                # protonfixes' upscaler upgrades fetch a DLSS/Streamline/FSR manifest
+                # every launch; the release brings its own DLLs.
+                (c.set-env "PROTONFIXES_DISABLE_UPSCALERS" "1")
+                # NVIDIA's driver shader cache, no 1 GiB size cap.
+                (c.rw-bind (c.noescape "~/.cache/larp-more-better/nvidia") (c.noescape "~/.cache/nvidia"))
+                (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
+                # Proton's nvcuda.dll bridge to the host CUDA driver (MFG-Unlocker).
+                (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
+                (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
+                (c.ro-bind game game)
+                # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
+                (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                (c.try-ro-bind "/sys/module" "/sys/module")
+                (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
+                # Gamepads / controllers (DualSense haptics over hidraw).
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
+                (c.try-ro-bind "/run/udev" "/run/udev")
+                (c.try-ro-bind "/sys/class/input" "/sys/class/input")
+                (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
+                (c.try-ro-bind "/sys/devices" "/sys/devices")
+                (c.add-runtime ''
+                  for d in /dev/hidraw*; do
+                    [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
+                  done
+                '')
+              ]);
+              desktop = pkgs.makeDesktopItem {
+                name = "larp-more-better";
+                desktopName = "LarpMoreBetter";
+                exec = "larp-more-better";
+                categories = [ "Game" ];
+              };
+            in
+            pkgs.symlinkJoin {
+              inherit (app) name;
+              meta = app.meta // { mainProgram = "larp-more-better"; };
+              paths = [ jailed desktop ];
+            }) { };
           # Mission & Moments Replay's "Get lists.cmd" (tools/get-lists.ps1), run
           # with PowerShell 7 and the Linux vicerpf instead of Windows PowerShell and
           # its vicerpf.exe download. Jailed with jail.nix: the game (read-only) and
