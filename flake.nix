@@ -758,7 +758,9 @@
           # larp-more-better.override { network = true; }), update checks fail.
           # The launcher keeps lmb.toml, data/ and logs/ next to itself, so the
           # release is copied to ~/.local/share/larp-more-better/app on first run
-          # and after updates. Pick the game folder in the launcher (Z:\home\...).
+          # and after updates. The launcher rejects folders under a reparse point,
+          # and Wine reports the mounts behind X:\ (home) and Z:\ (/) as junctions,
+          # so the game is bound to G:\XboxGames\GTA6, where it auto-detects it.
           larp-more-better = pkgs.lib.makeOverridable ({ network ? false }:
             let
               jail = inputs.jail-nix.lib.init pkgs;
@@ -786,7 +788,9 @@
                   # bin/d3dcompiler_47.dll is Microsoft's, not Proton's builtin.
                   export WINEDLLOVERRIDES="''${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3dcompiler_47=n"
                   export VKD3D_CONFIG=''${VKD3D_CONFIG-pipeline_library_app_cache}
-                  mkdir -p "$WINEPREFIX"
+                  mkdir -p "$WINEPREFIX/pfx/dosdevices"
+                  # G:\XboxGames\GTA6 is the game (bound by the jail), see above.
+                  ln -sfn "$base/drive-g" "$WINEPREFIX/pfx/dosdevices/g:"
                   cd "$dir"
                   # A Windows path keeps GE-Proton from routing it through a GUI shim.
                   exec umu-run "Z:''${dir//\//\\}\\larp-launcher.exe" "$@"
@@ -830,6 +834,7 @@
                 (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
                 (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
                 (c.ro-bind game game)
+                (c.ro-bind game (c.noescape "~/.local/share/larp-more-better/drive-g/XboxGames/GTA6"))
                 # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
                 (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
                 (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")

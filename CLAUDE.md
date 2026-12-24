@@ -30,7 +30,7 @@ Windows-only release (the backup option if VODKA stops). Bump `version`, then up
 nix-prefetch-url --unpack https://github.com/larp-more-better/larp-more-better/releases/download/v<version>/LarpMoreBetter-<version>.zip | xargs nix hash convert --hash-algo sha256 --to sri
 ```
 
-The package also fetches Microsoft's `d3dcompiler_47.dll` (the engine imports it), which needs no change on a bump. The jailed wrapper lives in `flake.nix` (`packages.larp-more-better`) and runs `larp-launcher.exe` through umu with the newest GE-Proton. Check it with `nix run .#larp-more-better -- --hardware-json` (no GUI, reads no game files).
+The package also fetches Microsoft's `d3dcompiler_47.dll` (the engine imports it), which needs no change on a bump. The jailed wrapper lives in `flake.nix` (`packages.larp-more-better`) and runs `larp-launcher.exe` through umu with the newest GE-Proton. Check it with `nix run .#larp-more-better -- --hardware-json` (no GUI, reads no game files). The game is bound to `G:\XboxGames\GTA6`, one of the places the launcher auto-detects: it refuses folders under a reparse point, and Proton reports the mounts behind `X:\` and `Z:\` as junctions.
 
 ## Updating `packages/nativ64.nix`
 
