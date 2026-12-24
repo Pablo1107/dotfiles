@@ -14,18 +14,11 @@ The jailed wrapper lives in `flake.nix` (`packages.more-of-dots`), not in the pa
 
 ## Updating `packages/vodka.nix`
 
-Upstream stopped shipping `vodka-linux-x86_64.tar.gz` after v0.7.3, so the native launcher is built from the tagged source and combined with the runtime from `vodka-win64.zip`. On a bump:
+The GitHub repo is offline, so the package uses the prebuilt `vodka-linux-x86_64.tar.gz` from AlphaJack's backup (its release notes list upstream's `SHA256SUMS.txt`; check the download against them). On a bump, set `version` and update the hash (unpacked):
 
-1. Bump `version`.
-2. Update `src.hash` and `runtime.hash` (both unpacked):
-
-   ```sh
-   nix-prefetch-url --unpack https://github.com/skuza-oss/vodka/archive/refs/tags/v<version>.tar.gz | xargs nix hash convert --hash-algo sha256 --to sri
-   nix-prefetch-url --unpack https://github.com/skuza-oss/vodka/releases/download/v<version>/vodka-win64.zip | xargs nix hash convert --hash-algo sha256 --to sri
-   ```
-
-3. Set `buildId` to the stamp in the release's `vodka.exe` (`grep -aoE 'VODKA-BUILD-ID:[^;]*' vodka.exe`) and `sourceCommit` to the tag's commit, so the launcher pairs with that runtime.
-4. Set `cargoHash` and `pnpmDeps.hash` to `lib.fakeHash`, then copy each `got:` hash from `nix build .#vodka` back into the file.
+```sh
+nix-prefetch-url --unpack https://git.gtahub.st/AlphaJack/vodka_backup/releases/download/v<version>/vodka-linux-x86_64.tar.gz | xargs nix hash convert --hash-algo sha256 --to sri
+```
 
 The jailed wrapper lives in `flake.nix` (`packages.vodka`). On first run after a bump it re-copies the release into `~/.local/share/vodka/app` (the launcher needs a writable install dir).
 
