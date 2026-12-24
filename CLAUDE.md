@@ -58,12 +58,21 @@ nix-prefetch-url '<that url>' | xargs nix hash convert --hash-algo sha256 --to s
 
 ## Updating `packages/vodka-coop.nix`
 
-4PlayersCoop's `vodka-coop.exe` is a patched VODKA build, so it is paired with the VODKA release it targets (`upstream.vodka` in the zip's `PROVENANCE.json`), not with `packages/vodka.nix`. On a bump, set `version` and, if the target changed, `vodkaVersion`, then update both hashes (unpacked):
+4PlayersCoop's `vodka-coop.exe` is a patched VODKA build. Its release targets VODKA v0.7.3, so the package builds the host itself instead: `packages/vodka-coop-host.nix` cross-compiles VODKA's source (AlphaJack's backup) for `x86_64-pc-windows-msvc` with `packages/vodka-coop-host.patch` (vyksav/4PlayersCoop PR 17's patch, rebased onto v0.9.2), and the result replaces the release's exe. `runtime/` (ScriptHook VI, plugin) still comes from the release zip, and `shader-replace/` and `linux/` from the matching VODKA `vodka-win64.zip` (not from the build: nixpkgs' dxc builds different shader blobs). The build uses Rust's official dist tarballs (the version in the source's `rust-toolchain.toml`) and nixpkgs' `windows.sdk`, which needs `microsoftVisualStudioLicenseAccepted` (set in `flake.nix`).
+
+On a 4PlayersCoop bump, set `version` and update its hash, check whether `runtime/` or the host patch changed upstream, and if a release targets VODKA 0.9.x again, consider dropping the source build:
 
 ```sh
 nix-prefetch-url --unpack https://github.com/vyksav/4PlayersCoop/releases/download/v<version>/4PlayersCoop-v<version>-Windows-x64.zip | xargs nix hash convert --hash-algo sha256 --to sri
-nix-prefetch-url --unpack https://github.com/skuza-oss/vodka/releases/download/v<vodkaVersion>/vodka-win64.zip | xargs nix hash convert --hash-algo sha256 --to sri
 ```
+
+On a VODKA bump, set `vodkaVersion` and the host's `version`, rebase the patch (`git apply --reject` on the new source, port the rejects, regenerate it, keep its header), then update the zip, source and vendor hashes (the source and vendor ones from the build's hash-mismatch errors):
+
+```sh
+nix-prefetch-url --unpack https://git.gtahub.st/AlphaJack/vodka_backup/releases/download/v<vodkaVersion>/vodka-win64.zip | xargs nix hash convert --hash-algo sha256 --to sri
+```
+
+The co-op unit tests (`gameinput::`, `first_person_fov::`) only build for Windows: build them with `cargo test --no-run` for the Windows target (as the host derivation builds) and run them under Wine inside a jail.nix sandbox, never bare. `mnk::tests::menu_child_mouse_activate_only_absorbs_when_parent_is_foreground` fails under Wine even without the patch.
 
 `packages/vodka-coop-play.sh` ports the zip's `scripts/launch-coop.ps1`; diff that script against the previous release and carry over changes (env variables, arguments, game timestamp). The jailed wrapper lives in `flake.nix` (`packages.vodka-coop`). Check it with `nix run .#vodka-coop -- --check` (starts no game).
 

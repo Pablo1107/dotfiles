@@ -85,6 +85,12 @@ case $(cfg .launch.ultrawide) in
 esac
 rt=$(cfg .launch.rt)
 if [[ -n $rt ]]; then export LARP_RT=$rt; fi
+case $(cfg .launch.lazyPipelines) in
+    true) export LARP_LAZY_PIPELINES=1 ;;
+    false) export LARP_LAZY_PIPELINES=0 ;;
+esac
+prepare_mode=$(cfg .launch.prepareMode)
+if [[ -n $prepare_mode ]]; then export LARP_PREPARE_MODE=$prepare_mode; fi
 if [[ $(cfg .launch.useMfgUnlocker) == true && -n ${LARP_STREAMLINE_DIR:-} ]]; then
     mfg=$(cfg .launch.mfgUnlocker)
     for candidate in ${mfg:+"$mfg"} "$vodka/mfg/MFGUnlocker.dll" "$game_dir/bin/mfg/MFGUnlocker.dll"; do
@@ -123,7 +129,7 @@ if [[ -n $stream_budget ]]; then args+=(--stream-budget "$stream_budget"); fi
 args+=(--)
 if [[ $skip_intro != false ]]; then args+=(-skipToIIS); fi
 
-echo "4PlayersCoop $(@jq@ -r .version "$root/PROVENANCE.json") for VODKA v0.7.3 (by @vyksav)"
+echo "4PlayersCoop $(@jq@ -r .version "$root/PROVENANCE.json") for VODKA v@vodkaVersion@ (by @vyksav)"
 echo 'Open Co-op Menu in-game with F8 or LB/L1 + D-pad Left (default controller shortcut)'
 printf 'Game:   %s (%s)\nData:   %s\nLogs:   %s.out.log / %s.err.log\n' "$title" "$console" "$data" "$log" "$log"
 

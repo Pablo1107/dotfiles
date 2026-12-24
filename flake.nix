@@ -91,6 +91,8 @@
       nixpkgsConfig = {
         config = {
           allowUnfree = true;
+          # windows.sdk (MSVC CRT + Windows SDK) for vodka-coop's host build
+          microsoftVisualStudioLicenseAccepted = true;
           # gtk2 is still in the steam runtime; nixpkgs plans to drop it in 27.05
           problems.handlers."gtk+".broken = "warn";
           # buildPlatform.system = "x86_64-linux";
