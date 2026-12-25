@@ -757,7 +757,8 @@
           # visible. It's Windows-only, so larp-launcher.exe runs through umu with
           # the newest GE-Proton (or PROTONPATH) in its own prefix. No network by
           # default: umu's Steam runtime must already be installed (first run:
-          # larp-more-better.override { network = true; }), update checks fail.
+          # nix run .#larp-more-better-online, which also lets the launcher download
+          # the MFG Unlocker and VISE), update checks fail.
           # The launcher keeps lmb.toml, data/ and logs/ next to itself, so the
           # release is copied to ~/.local/share/larp-more-better/app on first run
           # and after updates. The launcher rejects folders under a reparse point,
@@ -771,7 +772,7 @@
               game = c.noescape "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
               entry = pkgs.writeShellApplication {
                 name = "larp-more-better";
-                runtimeInputs = with pkgs; [ coreutils findutils umu-launcher ];
+                runtimeInputs = with pkgs; [ coreutils findutils gnugrep umu-launcher ];
                 text = ''
                   base=~/.local/share/larp-more-better
                   dir=$base/app
@@ -793,6 +794,9 @@
                   mkdir -p "$WINEPREFIX/pfx/dosdevices"
                   # G:\XboxGames\GTA6 is the game (bound by the jail), see above.
                   ln -sfn "$base/drive-g" "$WINEPREFIX/pfx/dosdevices/g:"
+                  # Frame generation is blocked unless the registry says HAGS is on.
+                  grep -qs '"HwSchMode"=dword:00000002' "$WINEPREFIX/pfx/system.reg" ||
+                    umu-run reg add 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' /v HwSchMode /t REG_DWORD /d 2 /f
                   cd "$dir"
                   # A Windows path keeps GE-Proton from routing it through a GUI shim.
                   exec umu-run "Z:''${dir//\//\\}\\larp-launcher.exe" "$@"
@@ -992,6 +996,7 @@
           vodka-online = self.packages.${system}.vodka.override { network = true; };
           vodka-coop-online = self.packages.${system}.vodka-coop.override { network = true; };
           nativ64-online = self.packages.${system}.nativ64.override { network = true; };
+          larp-more-better-online = self.packages.${system}.larp-more-better.override { network = true; };
         }
       ) // {
         "aarch64-linux" = {
