@@ -823,6 +823,10 @@
                 # App copy (lmb.toml, saves, logs, shader cache) and the Proton prefix.
                 (c.rw-bind (c.noescape "~/.local/share/larp-more-better") (c.noescape "~/.local/share/larp-more-better"))
                 (c.rw-bind (c.noescape "~/.cache/larp-more-better") (c.noescape "~/.cache/larp-more-better"))
+                # vodka's saves (same GDK containers), shared with vodka and vodka-coop:
+                # don't run them at the same time.
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/vodka/data/7952987A/saves ~/.local/share/larp-more-better/app/data/7952987A/saves'')
+                (c.rw-bind (c.noescape "~/.local/share/vodka/data/7952987A/saves") (c.noescape "~/.local/share/larp-more-better/app/data/7952987A/saves"))
                 # umu's own Steam runtime, kept apart from the host's.
                 (c.rw-bind (c.noescape "~/.local/share/larp-more-better/umu") (c.noescape "~/.local/share/umu"))
                 (c.rw-bind (c.noescape "~/.cache/larp-more-better/umu") (c.noescape "~/.cache/umu"))
