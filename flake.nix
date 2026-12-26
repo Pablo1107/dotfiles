@@ -790,7 +790,10 @@
                   export STEAM_COMPAT_INSTALL_PATH=$dir
                   # bin/d3dcompiler_47.dll is Microsoft's, not Proton's builtin.
                   export WINEDLLOVERRIDES="''${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3dcompiler_47=n"
-                  export VKD3D_CONFIG=''${VKD3D_CONFIG-pipeline_library_app_cache}
+                  # fault: on device loss vkd3d-proton reports the faulting address
+                  # and command (VK_EXT_device_fault) in logs/vkd3d.log.
+                  export VKD3D_CONFIG=''${VKD3D_CONFIG-pipeline_library_app_cache,fault}
+                  export VKD3D_DEBUG=''${VKD3D_DEBUG-err} VKD3D_LOG_FILE=''${VKD3D_LOG_FILE-"Z:''${dir//\//\\}\\logs\\vkd3d.log"}
                   mkdir -p "$WINEPREFIX/pfx/dosdevices"
                   # G:\XboxGames\GTA6 is the game (bound by the jail), see above.
                   ln -sfn "$base/drive-g" "$WINEPREFIX/pfx/dosdevices/g:"
