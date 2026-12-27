@@ -794,6 +794,10 @@
                   # and command (VK_EXT_device_fault) in logs/vkd3d.log.
                   export VKD3D_CONFIG=''${VKD3D_CONFIG-pipeline_library_app_cache,fault}
                   export VKD3D_DEBUG=''${VKD3D_DEBUG-err} VKD3D_LOG_FILE=''${VKD3D_LOG_FILE-"Z:''${dir//\//\\}\\logs\\vkd3d.log"}
+                  # The launcher raises the NVIDIA shader heap (DRS 0x1ABC0F) to the
+                  # 2048 MiB it needs through a UAC prompt that never fires under
+                  # Wine, so dxvk-nvapi reports it instead (larp-more-better#820).
+                  export DXVK_NVAPI_DRS_SETTINGS=''${DXVK_NVAPI_DRS_SETTINGS-0x1ABC0F=0x80000000}
                   mkdir -p "$WINEPREFIX/pfx/dosdevices"
                   # G:\XboxGames\GTA6 is the game (bound by the jail), see above.
                   ln -sfn "$base/drive-g" "$WINEPREFIX/pfx/dosdevices/g:"
