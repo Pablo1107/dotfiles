@@ -10,11 +10,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "darner";
-  version = "2026.12.26.01";
+  version = "2026.12.27.01";
 
   src = fetchurl {
     url = "https://git.gtahub.st/TrustNo1/Darner/releases/download/v${finalAttrs.version}/darner.exe";
-    hash = "sha256-YSPB0ikD2Yf5Mly0+0o6VvOgGVVk5WOU6d5hxJtnJFw=";
+    hash = "sha256-tG2kdz8VS/D2DJ4FxgXlvlASd2uaEETS/zj80gy5oLQ=";
   };
 
   dontUnpack = true;
