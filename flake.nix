@@ -877,6 +877,165 @@
               meta = app.meta // { mainProgram = "larp-more-better"; };
               paths = [ jailed desktop ];
             }) { };
+          # Darner, jailed like larp-more-better: only its own data/cache dirs, the
+          # GE-Proton installs (read-only) and the game files (read-only) are
+          # visible. darner.exe runs through umu with the newest GE-Proton (or
+          # PROTONPATH) in its own prefix, which holds saves, settings, logs and the
+          # pipeline cache (AppData/Local/darner). No network by default: umu's
+          # Steam runtime must already be installed (first run: nix run
+          # .#darner-online, which also lets Darner fetch DLSS/FSR/XeSS).
+          # darner.exe writes native/ (its program, render.pack, D3D12/) and reads
+          # dlss/ and mods/ beside itself, so it's copied to
+          # ~/.local/share/darner/app; native/ survives updates, and only changed
+          # shaders are made again. Arguments go to darner.exe (nix run .#darner --
+          # config checks the setup without game files); none starts the game.
+          # nix run .#darner -- --prepare makes render.pack and compiles the
+          # pipelines, then stops everything in the jail once the game launches.
+          darner = pkgs.lib.makeOverridable ({ network ? false }:
+            let
+              jail = inputs.jail-nix.lib.init pkgs;
+              c = jail.combinators;
+              app = pkgs.callPackage ./packages/darner.nix { };
+              game = c.noescape "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
+              entry = pkgs.writeShellApplication {
+                name = "darner";
+                runtimeInputs = with pkgs; [ coreutils findutils gnugrep umu-launcher ];
+                text = ''
+                  base=~/.local/share/darner
+                  dir=$base/app
+                  if [ "$(cat "$dir/.nix-store-path" 2>/dev/null)" != "${app}" ]; then
+                    mkdir -p "$dir"
+                    install -m644 ${app}/share/darner/darner.exe "$dir/darner.exe"
+                    echo "${app}" > "$dir/.nix-store-path"
+                  fi
+                  if [ -z "''${PROTONPATH:-}" ]; then
+                    PROTONPATH=$(find ~/.local/share/Steam/compatibilitytools.d -mindepth 1 -maxdepth 1 -name 'GE-Proton*' | sort -V | tail -n1)
+                    [ -n "$PROTONPATH" ] || { echo 'darner: no GE-Proton in ~/.local/share/Steam/compatibilitytools.d' >&2; exit 1; }
+                  fi
+                  export PROTONPATH WINEPREFIX=$base/proton GAMEID=umu-default
+                  export STEAM_COMPAT_INSTALL_PATH=$dir
+                  # Started without arguments, darner.exe looks for the game here.
+                  game=~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK
+                  export DARNER_GAME_DIR="Z:''${game//\//\\}"
+                  # Darner raises the NVIDIA shader heap (DRS 0x1ABC0F) to 2048 MiB
+                  # through a UAC prompt that never fires under Wine, so dxvk-nvapi
+                  # reports it instead.
+                  export DXVK_NVAPI_DRS_SETTINGS=''${DXVK_NVAPI_DRS_SETTINGS-0x1ABC0F=0x80000000}
+                  cd "$dir"
+                  # A Windows path keeps GE-Proton from routing it through a GUI shim.
+                  exe="Z:''${dir//\//\\}\\darner.exe"
+                  if [ "''${1:-}" != --prepare ]; then
+                    exec umu-run "$exe" "$@"
+                  fi
+                  # --prepare: a plain start makes what's missing and compiles the
+                  # pipelines (its "Preparing shaders" window), then starts the game
+                  # and logs "native <...>\native\darner.exe". That line ends it:
+                  # the jail has its own PID namespace, so kill -1 stops all of it.
+                  logs=$WINEPREFIX/pfx/drive_c/users/steamuser/AppData/Local/darner/logs
+                  since=$base/.prepare-started
+                  touch "$since"
+                  umu-run "$exe" &
+                  run=$!
+                  while kill -0 "$run" 2>/dev/null; do
+                    if find "$logs" -name 'darner-play-*.log' ! -name '*-native*' -newer "$since" -print0 2>/dev/null |
+                        xargs -0r grep -qsE 'native +.*[\\/]native[\\/]darner\.exe[[:space:]]*$'; then
+                      kill -TERM -1 2>/dev/null || true
+                      sleep 3
+                      kill -KILL -1 2>/dev/null || true
+                      echo 'darner: shaders prepared; stopped as the game started'
+                      exit 0
+                    fi
+                    sleep 1
+                  done
+                  status=0
+                  wait "$run" || status=$?
+                  echo "darner: ended before the game started (exit $status); see $logs" >&2
+                  exit 1
+                '';
+              };
+              jailed = jail "darner" entry (_: [
+                c.gui
+                c.gpu
+                c.time-zone
+                # Wine/Proton window through host X (same reason as lichii).
+                c.unsafe-x11
+                c.open-urls-in-browser
+                # Wine's winebrowser opens links with xdg-open.
+                (c.add-pkg-deps [ (pkgs.writeShellScriptBin "xdg-open" ''exec browserchannel "$@"'') ])
+                (c.ro-bind "${pkgs.bash}/bin/bash" "/bin/bash")
+                (c.add-pkg-deps (with pkgs; [
+                  bash coreutils gnugrep gnused gawk findutils which umu-launcher glibcLocales
+                ]))
+                (c.set-env "LOCALE_ARCHIVE" "${pkgs.glibcLocales}/lib/locale/locale-archive")
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/darner/umu ~/.cache/darner/umu ~/.cache/darner/nvidia'')
+                # App copy (native/, dlss/, mods/) and the Proton prefix.
+                (c.rw-bind (c.noescape "~/.local/share/darner") (c.noescape "~/.local/share/darner"))
+                (c.rw-bind (c.noescape "~/.cache/darner") (c.noescape "~/.cache/darner"))
+                # vodka's saves (same Xbox save containers), shared with vodka,
+                # vodka-coop and larp-more-better: don't run them at the same time.
+                # Darner wants storage/ beside saves/ (without it the profile counts
+                # as empty and is overwritten), so both are vodka's.
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/vodka/data/7952987A/{saves,storage} ~/.local/share/darner/proton/pfx/drive_c/users/steamuser/AppData/Local/darner/data/7952987A/{saves,storage}'')
+                (c.rw-bind (c.noescape "~/.local/share/vodka/data/7952987A/saves") (c.noescape "~/.local/share/darner/proton/pfx/drive_c/users/steamuser/AppData/Local/darner/data/7952987A/saves"))
+                (c.rw-bind (c.noescape "~/.local/share/vodka/data/7952987A/storage") (c.noescape "~/.local/share/darner/proton/pfx/drive_c/users/steamuser/AppData/Local/darner/data/7952987A/storage"))
+                # umu's own Steam runtime, kept apart from the host's.
+                (c.rw-bind (c.noescape "~/.local/share/darner/umu") (c.noescape "~/.local/share/umu"))
+                (c.rw-bind (c.noescape "~/.cache/darner/umu") (c.noescape "~/.cache/umu"))
+              ] ++ (if network then [
+                c.network
+              ] else [
+                # Offline: skip umu's runtime update check without HTTP retries.
+                (c.set-env "UMU_RUNTIME_UPDATE" "0")
+                (c.set-env "UMU_HTTP_RETRIES" "0")
+              ]) ++ [
+                # protonfixes' upscaler upgrades fetch a DLSS/Streamline/FSR manifest
+                # every launch; Darner fetches its own.
+                (c.set-env "PROTONFIXES_DISABLE_UPSCALERS" "1")
+                # The MFG Unlocker for the RTX 3090 (Darner's own is for RTX 40):
+                # vodka's MFGUnlocker.dll, read-only, in mfg/ beside darner.exe. The
+                # game loads it right before Streamline (darner get-dlss), so it needs
+                # F1 > Frame generation > MFG Unlocker on and Frame generation pacing
+                # on Streamline: Auto never picks Streamline under Wine.
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/vodka/app/mfg ~/.local/share/darner/app/mfg'')
+                (c.ro-bind (c.noescape "~/.local/share/vodka/app/mfg") (c.noescape "~/.local/share/darner/app/mfg"))
+                # Proton's nvcuda.dll bridge to the host CUDA driver (MFG Unlocker).
+                (c.set-env "PROTON_NVIDIA_NVCUDA" "1")
+                # NVIDIA's driver shader cache: the game's is ~1.7 GB, over the
+                # default cap (linux-proton.md), so no cap and no cleanup.
+                (c.rw-bind (c.noescape "~/.cache/darner/nvidia") (c.noescape "~/.cache/nvidia"))
+                (c.set-env "__GL_SHADER_DISK_CACHE_SIZE" "4294967295")
+                (c.set-env "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP" "1")
+                (c.ro-bind (c.noescape "~/.local/share/Steam/compatibilitytools.d") (c.noescape "~/.local/share/Steam/compatibilitytools.d"))
+                (c.ro-bind game game)
+                # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps")
+                (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                (c.try-ro-bind "/sys/module" "/sys/module")
+                (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
+                # Gamepads / controllers (DualSense over hidraw).
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
+                (c.try-ro-bind "/run/udev" "/run/udev")
+                (c.try-ro-bind "/sys/class/input" "/sys/class/input")
+                (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
+                (c.try-ro-bind "/sys/devices" "/sys/devices")
+                (c.add-runtime ''
+                  for d in /dev/hidraw*; do
+                    [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
+                  done
+                '')
+              ]);
+              desktop = pkgs.makeDesktopItem {
+                name = "darner";
+                desktopName = "Darner";
+                exec = "darner";
+                categories = [ "Game" ];
+              };
+            in
+            pkgs.symlinkJoin {
+              inherit (app) name;
+              meta = app.meta // { mainProgram = "darner"; };
+              paths = [ jailed desktop ];
+            }) { };
           # Mission & Moments Replay's "Get lists.cmd" (tools/get-lists.ps1), run
           # with PowerShell 7 and the Linux vicerpf instead of Windows PowerShell and
           # its vicerpf.exe download. Jailed with jail.nix: the game (read-only) and
@@ -1004,6 +1163,7 @@
           vodka-coop-online = self.packages.${system}.vodka-coop.override { network = true; };
           nativ64-online = self.packages.${system}.nativ64.override { network = true; };
           larp-more-better-online = self.packages.${system}.larp-more-better.override { network = true; };
+          darner-online = self.packages.${system}.darner.override { network = true; };
         }
       ) // {
         "aarch64-linux" = {

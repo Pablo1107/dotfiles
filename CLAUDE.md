@@ -42,6 +42,16 @@ nix-prefetch-url https://git.gtahub.st/Panzanella/linux-native/releases/download
 
 The jailed wrapper lives in `flake.nix` (`packages.nativ64`). Check it with `nix run .#nativ64 -- --self-check` (reads no game files).
 
+## Updating `packages/darner.nix`
+
+Releases are a single Windows `darner.exe`, and the release notes give its sha256. Bump `version`, then set the hash from the notes (and check it against the download, which fetchurl does):
+
+```sh
+nix hash convert --hash-algo sha256 --to sri <sha256 from the release notes>
+```
+
+Darner only runs one game build (`BUILD` in `apps/darner/src/native.rs`, the BLAKE3 of `game_scarlett_master.exe`). The jailed wrapper lives in `flake.nix` (`packages.darner`) and runs `darner.exe` through umu with the newest GE-Proton. It copies the exe to `~/.local/share/darner/app`, where Darner writes `native/`. Check it with `nix run .#darner -- config` (reads no game files). After a bump, `nix run .#darner -- --prepare` makes `render.pack` and compiles the pipelines, then stops the jail when the game starts. It needs an X display (over SSH, use a private `Xvfb :99` and `DISPLAY=:99`). The DLSS/FSR files must already be fetched (`nix run .#darner-online -- get-dlss`): otherwise Darner asks in a Yes/No box, which nobody sees under Xvfb.
+
 ## Updating `packages/epic-games-launcher.nix`
 
 The public download URL is unversioned; it redirects to a versioned build URL, which is what the package pins. Find the current one with:
