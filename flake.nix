@@ -99,6 +99,9 @@
           # hostPlatform.system = "aarch64-linux";
           permittedInsecurePackages = [
             "immich-2.7.5"
+            # only private repositories are insecure (unencrypted between nodes);
+            # the server's seed (modules/nixos/radicle.nix) only seeds public ones
+            "radicle-node-1.10.3"
           ];
           # self.nixpkgs.lib.optional (self.nixpkgs.obsidian.version == "1.4.16")
         };
@@ -1162,6 +1165,103 @@
               # original; the desktop entry and icon come from the app.
               paths = [ jailed app ];
             }) { };
+          # Jailed with jail.nix: only PengVIn's own config/data/cache/state dirs and
+          # the game files (read-only, same install as nativ64) are visible. No
+          # network by default: `pengvin setup` downloads (DLSS, FSR, XeSS, Mesa)
+          # need .#pengvin-online. A Nix-store pengvin never self-updates (it only
+          # checks when run from ~/.local/share/PengVIn/versions), so updates are
+          # bumps of packages/pengvin.nix. Without arguments it opens the GUI;
+          # otherwise they go to pengvin (nix run .#pengvin -- run --dry-run).
+          # The title cuts its own network (nested user/net namespace, else
+          # seccomp), and treats the offline jail's loopback-only net as cut.
+          # pengvin.override { nightly = true; } is the Nightly channel, as
+          # .#pengvin-nightly; it shares the dirs, as upstream's channel switch does.
+          pengvin = pkgs.lib.makeOverridable ({ network ? false, nightly ? false }:
+            let
+              jail = inputs.jail-nix.lib.init pkgs;
+              c = jail.combinators;
+              app = pkgs.callPackage ./packages/pengvin.nix { inherit nightly; };
+              name = if nightly then "pengvin-nightly" else "pengvin";
+              game = "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
+              entry = pkgs.writeShellApplication {
+                inherit name;
+                runtimeInputs = [ pkgs.coreutils ];
+                text = ''
+                  # The game folder, and NVIDIA's own driver: under Auto, PengVIn
+                  # sends NVIDIA cards to its NVK preview, which wants the card on a
+                  # patched nouveau (the GUI's Play then does nothing). Both are in
+                  # the GUI's settings; this only fills in a missing config.toml.
+                  config=~/.config/PengVIn/config.toml
+                  if [ ! -e "$config" ]; then
+                    printf 'game = "%s"\n\n[driver]\nvulkan = "host"\n' ${game} > "$config"
+                  fi
+                  [ $# -gt 0 ] || set -- gui
+                  exec ${pkgs.lib.getExe app} "$@"
+                '';
+              };
+              jailed = jail name entry (_: pkgs.lib.optionals network [ c.network ] ++ [
+                c.gui
+                c.gpu
+                c.time-zone
+                c.open-urls-in-browser
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/PengVIn ~/.local/share/PengVIn ~/.cache/PengVIn ~/.local/state/PengVIn'')
+                # config.toml, GUI preferences, the diagnostics consent (iroh).
+                (c.rw-bind (c.noescape "~/.config/PengVIn") (c.noescape "~/.config/PengVIn"))
+                # Saves, mods, photos and `pengvin setup`'s deps/ (DLSS, FSR, Mesa).
+                (c.rw-bind (c.noescape "~/.local/share/PengVIn") (c.noescape "~/.local/share/PengVIn"))
+                # Shader caches, its own NVIDIA driver cache (cache/nvidia) included.
+                (c.rw-bind (c.noescape "~/.cache/PengVIn") (c.noescape "~/.cache/PengVIn"))
+                # Run logs, playtime, achievements, captures.
+                (c.rw-bind (c.noescape "~/.local/state/PengVIn") (c.noescape "~/.local/state/PengVIn"))
+                # vodka's saves (same Xbox save containers, user and folder), shared
+                # with vodka, vodka-coop, larp-more-better and darner. PengVIn keeps
+                # only each container's newest version and adds a .playthroughs
+                # folder beside the save folder. Profiles with separate saves don't
+                # use it.
+                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/vodka/data/7952987A/saves ~/.local/share/PengVIn/saves/7952987A/saves'')
+                (c.rw-bind (c.noescape "~/.local/share/vodka/data/7952987A/saves") (c.noescape "~/.local/share/PengVIn/saves/7952987A/saves"))
+                # The title sees / as Z:, so keep the game read-only.
+                (c.ro-bind (c.noescape game) (c.noescape game))
+                # PengVIn looks for NVIDIA's manifest only in /etc/vulkan/icd.d and
+                # /usr/{local/,}share/vulkan/icd.d, NixOS keeps it in /run/opengl-driver.
+                (c.unsafe-add-raw-args "--ro-bind-try /run/opengl-driver/share/vulkan/icd.d /etc/vulkan/icd.d")
+                # `pengvin setup dlssg` runs NVIDIA's prebuilt ptxas (CUDA's, glibc
+                # only) from a temp dir; it wants the FHS loader, and Nix's glibc
+                # loader finds glibc's libraries itself.
+                (c.ro-bind "${pkgs.glibc}/lib/ld-linux-x86-64.so.2" "/lib64/ld-linux-x86-64.so.2")
+                # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps --dev-bind-try /dev/udmabuf /dev/udmabuf")
+                (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                # Driver choice reads the cards' drivers and the NVIDIA module version.
+                (c.try-ro-bind "/sys/class/drm" "/sys/class/drm")
+                (c.try-ro-bind "/sys/module" "/sys/module")
+                (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
+                (c.try-ro-bind "/sys/kernel/mm/transparent_hugepage" "/sys/kernel/mm/transparent_hugepage")
+                (c.runtime-deep-ro-bind "/etc/os-release")
+                # Gamepads / controllers (DualSense over hidraw).
+                (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
+                (c.try-ro-bind "/run/udev" "/run/udev")
+                (c.try-ro-bind "/sys/class/input" "/sys/class/input")
+                (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
+                (c.try-ro-bind "/sys/devices" "/sys/devices")
+                (c.add-runtime ''
+                  for d in /dev/hidraw*; do
+                    [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
+                  done
+                '')
+              ]);
+              desktop = pkgs.makeDesktopItem {
+                inherit name;
+                desktopName = if nightly then "PengVIn Nightly" else "PengVIn";
+                exec = name;
+                categories = [ "Game" ];
+              };
+            in
+            pkgs.symlinkJoin {
+              inherit (app) name;
+              paths = [ jailed desktop ];
+              meta = app.meta // { mainProgram = name; };
+            }) { };
           # Same jails with network, for installing runtimes or updating:
           # nix run .#vodka-online
           vodka-online = self.packages.${system}.vodka.override { network = true; };
@@ -1169,6 +1269,9 @@
           nativ64-online = self.packages.${system}.nativ64.override { network = true; };
           larp-more-better-online = self.packages.${system}.larp-more-better.override { network = true; };
           darner-online = self.packages.${system}.darner.override { network = true; };
+          pengvin-online = self.packages.${system}.pengvin.override { network = true; };
+          pengvin-nightly = self.packages.${system}.pengvin.override { nightly = true; };
+          pengvin-nightly-online = self.packages.${system}.pengvin.override { nightly = true; network = true; };
         }
       ) // {
         "aarch64-linux" = {

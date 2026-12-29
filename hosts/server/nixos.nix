@@ -47,6 +47,7 @@
   personal.nh.enable = true;
   personal.gatus.enable = true;
   personal.ups.enable = false;
+  personal.radicle.enable = true;
 
   # CachyOS's signed systemd-boot, needed to boot the signed EAC kernel
   boot.loader.systemd-boot.enable = true;
