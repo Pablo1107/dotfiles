@@ -941,8 +941,9 @@
                   umu-run "$exe" &
                   run=$!
                   while kill -0 "$run" 2>/dev/null; do
-                    if find "$logs" -name 'darner-play-*.log' ! -name '*-native*' -newer "$since" -print0 2>/dev/null |
-                        xargs -0r grep -qsE 'native +.*[\\/]native[\\/]darner\.exe[[:space:]]*$'; then
+                    if find "$logs" -name 'darner-play-*.log' ! -name '*-native*' -newer "$since" \
+                        -exec grep -qsE 'native +.*[\\/]native[\\/]darner\.exe[[:space:]]*$' {} \; -print 2>/dev/null |
+                        grep -q .; then
                       kill -TERM -1 2>/dev/null || true
                       sleep 3
                       kill -KILL -1 2>/dev/null || true
