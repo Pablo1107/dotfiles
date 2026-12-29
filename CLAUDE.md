@@ -113,3 +113,7 @@ Pins NVIDIA Streamline to 2.12 because vkd3d-proton breaks with later versions. 
 ```sh
 nix-prefetch-url --unpack https://github.com/NVIDIA-RTX/Streamline/releases/download/v<version>/streamline-sdk-v<version>.zip | xargs nix hash convert --hash-algo sha256 --to sri
 ```
+
+## `nixosConfigurations.enchilada` (OnePlus 6)
+
+The `mobile-nixos` input is mwlaboratories' fork (`main`), which has the newest sdm845 kernel and the most OnePlus 6 hardware working; its device README lists what works. The host is built on `nixpkgs-unstable`, like the fork's own config (`mwlaboratories/phoneputer`): its camera module asserts the libcamera version its autofocus patches were made for. If an unstable bump breaks that assertion, wait for the fork to rebase them. The kernel cross-compiles on x86_64 (`mobile.boot.stage-1.kernel.buildOn`); everything else is aarch64, and the camera module's `replaceDependencies` builds aarch64 derivations at evaluation time, so the building machine needs aarch64 emulation (`boot.binfmt.emulatedSystems`, on in `hosts/server`). Flash images: `nix build .#packages.aarch64-linux.enchilada-mobile-images`.

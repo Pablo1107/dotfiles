@@ -170,9 +170,9 @@ in
       trust-tarballs-from-git-forges = true;
     };
     package = pkgs.nixVersions.latest;
-    registry.nixpkgs.flake = lib.mkForce inputs.nixpkgs;
-    registry.nixpkgs.to.path = lib.mkForce inputs.nixpkgs;
-    nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
+    registry.nixpkgs.flake = lib.mkForce inputs.nixpkgs-unstable;
+    registry.nixpkgs.to.path = lib.mkForce inputs.nixpkgs-unstable;
+    nixPath = [ "nixpkgs=${inputs.nixpkgs-unstable}" ];
   };
 
   programs = {

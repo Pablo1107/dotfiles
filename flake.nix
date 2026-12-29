@@ -63,8 +63,9 @@
       url = "github:notashelf/nvf";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # mwlaboratories' fork: newer sdm845 kernel and more OnePlus 6 (enchilada) hardware
     mobile-nixos = {
-      url = "github:mobile-nixos/mobile-nixos";
+      url = "github:mwlaboratories/mobile-nixos/main";
       flake = false;
     };
     gnome-mobile = {
@@ -381,13 +382,16 @@
           }
         ];
       };
-      nixosConfigurations.enchilada = nixpkgs.lib.nixosSystem rec {
+      # unstable, like the fork's own config: its camera autofocus patches need unstable's libcamera
+      nixosConfigurations.enchilada = nixpkgs-unstable.lib.nixosSystem rec {
         system = "aarch64-linux";
         modules = (nixosModules system) ++ [
           (import "${mobile-nixos}/lib/configuration.nix" { device = "oneplus-enchilada"; })
           gnome-mobile.nixosModules.gnome-mobile
           ./hosts/enchilada/nixos.nix
           {
+            # cross-compile the kernel on the PC instead of under aarch64 emulation
+            mobile.boot.stage-1.kernel.buildOn = "x86_64-linux";
             home-manager.users.pablo = { pkgs, ... }: {
               imports = [ ./hosts/rpi/home.nix ];
             };

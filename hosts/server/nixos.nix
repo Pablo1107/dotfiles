@@ -150,7 +150,9 @@
     efiInstallAsRemovable = true;
   };
 
-  # boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+  # builds enchilada (aarch64): its camera module swaps libcamera with replaceDependencies,
+  # which builds aarch64 derivations at evaluation time
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
   networking.wireless.iwd.enable = true;
   networking.firewall.enable = false;

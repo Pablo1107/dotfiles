@@ -869,15 +869,16 @@
     "mobile-nixos": {
       "flake": false,
       "locked": {
-        "lastModified": 1794769191,
-        "narHash": "sha256-F7CPTm/KzJOxgnzzcIRl6si/TaF90Y/2D+rtLxXFBbo=",
-        "owner": "mobile-nixos",
+        "lastModified": 1795359293,
+        "narHash": "sha256-IcvoGtR0FmPjXzTSMHAvxKCmnmQsnzKEugmJm9yjCqg=",
+        "owner": "mwlaboratories",
         "repo": "mobile-nixos",
-        "rev": "820abae034cf834319f04cc45a76ee3577a64aa5",
+        "rev": "748ba370e05a30b1a1ce93bfd53e6a1910b58c42",
         "type": "github"
       },
       "original": {
-        "owner": "mobile-nixos",
+        "owner": "mwlaboratories",
+        "ref": "main",
         "repo": "mobile-nixos",
         "type": "github"
       }
