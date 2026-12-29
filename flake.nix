@@ -17,7 +17,6 @@
     emacs-overlay.url = "github:nix-community/emacs-overlay";
     emacs-overlay.inputs.nixpkgs.follows = "nixpkgs";
     emacs-overlay.inputs.nixpkgs-stable.follows = "nixpkgs-stable";
-    declarative-cachix.url = "github:jonascarpay/declarative-cachix";
     nix-on-droid.url = "github:t184256/nix-on-droid";
     nix-on-droid.inputs.nixpkgs.follows = "nixpkgs";
     nix-on-droid.inputs.home-manager.follows = "home-manager";
@@ -86,7 +85,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-stable, nixpkgs-24_11, nixpkgs-23_11, home-manager, darwin, nur, emacs-overlay, nixgl, declarative-cachix, nix-on-droid, impermanence, hyprland, nix-index-database, disko, chaotic, agenix, spicetify-nix, mobile-nixos, gnome-mobile, nix-software-center, nix-minecraft, nix-flatpak, adventurelog, easyanticheat-eos, nix-cachyos-kernel, ... }@inputs:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-stable, nixpkgs-24_11, nixpkgs-23_11, home-manager, darwin, nur, emacs-overlay, nixgl, nix-on-droid, impermanence, hyprland, nix-index-database, disko, chaotic, agenix, spicetify-nix, mobile-nixos, gnome-mobile, nix-software-center, nix-minecraft, nix-flatpak, adventurelog, easyanticheat-eos, nix-cachyos-kernel, ... }@inputs:
     let
       nixpkgsConfig = {
         config = {
@@ -152,7 +151,6 @@
 
       # creates a list of all the modules, e.g. [ ./modules/dunst.nix ./modules/emacs.nix etc... ]
       hmModules = with builtins; [
-        declarative-cachix.homeManagerModules.declarative-cachix-experimental
         impermanence.nixosModules.home-manager.impermanence
         nix-index-database.homeModules.nix-index
         nixConfig
@@ -169,7 +167,6 @@
       ] ++ map (n: "${./modules/darwin}/${n}") (builtins.attrNames (builtins.readDir ./modules/darwin));
       nixosModules = system: [
         disko.nixosModules.disko
-        declarative-cachix.nixosModules.declarative-cachix
         chaotic.nixosModules.default
         agenix.nixosModules.default
         home-manager.nixosModules.home-manager

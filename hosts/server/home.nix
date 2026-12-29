@@ -56,10 +56,6 @@ with pkgs;
   ];
 
   # nix
-  caches.cachix = [
-    { name = "nix-community"; sha256 = "0m6kb0a0m3pr6bbzqz54x37h5ri121sraj1idfmsrr6prknc7q3x"; }
-  ];
-
 
   # VR runtimes
 #   xdg.configFile."openxr/1/active_runtime.json".source = "${pkgs.wivrn}/share/openxr/1/openxr_wivrn.json";

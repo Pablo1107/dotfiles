@@ -21,9 +21,11 @@ in
       extra-platforms = [ "i686-linux" ];
       substituters = [
         "https://cache.nixos-cuda.org"
+        "https://nix-community.cachix.org"
       ];
       trusted-public-keys = [
         "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       ];
     };
 
@@ -32,9 +34,5 @@ in
       randomizedDelaySec = "14m";
       options = "--delete-older-than 14d";
     };
-
-    cachix = [
-      { name = "nix-community"; sha256 = "0m6kb0a0m3pr6bbzqz54x37h5ri121sraj1idfmsrr6prknc7q3x"; }
-    ];
   };
 }

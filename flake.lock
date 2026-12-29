@@ -183,21 +183,6 @@
         "type": "github"
       }
     },
-    "declarative-cachix": {
-      "locked": {
-        "lastModified": 1698062126,
-        "narHash": "sha256-JtL+IM2Vrlfwny2DtD/o1Ot6kWPq3cEFiEKNzWO0ZsY=",
-        "owner": "jonascarpay",
-        "repo": "declarative-cachix",
-        "rev": "800c308a85b964eb3447a3cb07e8190fb74dcf59",
-        "type": "github"
-      },
-      "original": {
-        "owner": "jonascarpay",
-        "repo": "declarative-cachix",
-        "type": "github"
-      }
-    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -1486,7 +1471,6 @@
         "agenix": "agenix",
         "chaotic": "chaotic",
         "darwin": "darwin",
-        "declarative-cachix": "declarative-cachix",
         "disko": "disko",
         "easyanticheat-eos": "easyanticheat-eos",
         "emacs-copilot": "emacs-copilot",
