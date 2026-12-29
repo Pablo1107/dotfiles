@@ -1183,10 +1183,95 @@
               app = pkgs.callPackage ./packages/pengvin.nix { inherit nightly; };
               name = if nightly then "pengvin-nightly" else "pengvin";
               game = "~/games/GTA6.Xbox.v1.0.2.1-CYBERLEEK";
+              # PengVIn bounds the title's memory with `systemd-run --user --scope
+              # -p MemoryMax=…`, which needs the user bus, and the bus lets anything
+              # start services outside the jail. Instead the jail runs in a
+              # delegated scope, gets only that cgroup subtree (at /sys/fs/cgroup,
+              # the cgroup namespace's root), and this stand-in applies the
+              # properties to a child cgroup itself.
+              systemd-run = pkgs.writeShellApplication {
+                name = "systemd-run";
+                runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
+                text = ''
+                  cg=/sys/fs/cgroup
+                  user=0 scope=0 unit=run-$$ props=()
+                  while [ $# -gt 0 ]; do
+                    case $1 in
+                      --user) user=1 ;;
+                      --scope) scope=1 ;;
+                      --collect | -G | --quiet | -q) ;;
+                      --unit) unit=$2; shift ;;
+                      --unit=*) unit=''${1#--unit=} ;;
+                      -p | --property) props+=("$2"); shift ;;
+                      --property=*) props+=("''${1#--property=}") ;;
+                      -p*) props+=("''${1#-p}") ;;
+                      --) shift; break ;;
+                      -*) echo "systemd-run (jail): unsupported option $1" >&2; exit 1 ;;
+                      *) break ;;
+                    esac
+                    shift
+                  done
+                  if [ "$user" = 0 ] || [ "$scope" = 0 ]; then
+                    echo "systemd-run (jail): only --user --scope works here" >&2
+                    exit 1
+                  fi
+                  if [[ ! $unit =~ ^[A-Za-z0-9_.@-]+$ ]] || [ "$unit" = main ]; then
+                    echo "systemd-run (jail): bad unit name $unit" >&2
+                    exit 1
+                  fi
+                  # The host enables the controllers once the jail's processes have
+                  # left the root (see scoped below); that's right after start.
+                  for _ in $(seq 50); do
+                    grep -qw memory $cg/cgroup.subtree_control 2>/dev/null && break
+                    sleep 0.1
+                  done
+                  if ! grep -qw memory $cg/cgroup.subtree_control 2>/dev/null; then
+                    echo "systemd-run (jail): no cgroup controllers, running $unit without limits" >&2
+                    exec "$@"
+                  fi
+                  # Earlier titles' cgroups, empty once they exit.
+                  for d in "$cg"/*/; do
+                    [ "$d" = "$cg/main/" ] || rmdir "$d" 2>/dev/null || true
+                  done
+                  mkdir -p "$cg/$unit"
+                  for prop in ''${props[@]+"''${props[@]}"}; do
+                    key=''${prop%%=*} value=''${prop#*=}
+                    [ "$value" != infinity ] || value=max
+                    case $key in
+                      MemoryMax) file=memory.max ;;
+                      MemoryHigh) file=memory.high ;;
+                      MemorySwapMax) file=memory.swap.max ;;
+                      CPUWeight) file=cpu.weight ;;
+                      TasksMax) file=pids.max ;;
+                      *) continue ;;
+                    esac
+                    echo "$value" > "$cg/$unit/$file" || echo "systemd-run (jail): couldn't set $prop" >&2
+                  done
+                  echo $$ > "$cg/$unit/cgroup.procs"
+                  exec "$@"
+                '';
+              };
+              leaveRoot = ''
+                cg=/sys/fs/cgroup
+                if [ -w $cg/cgroup.procs ]; then
+                  mkdir -p $cg/main
+                  echo 0 > $cg/main/cgroup.procs
+                  while read -r pid; do
+                    [ "$pid" = 0 ] || echo "$pid" > $cg/main/cgroup.procs 2>/dev/null || true
+                  done < $cg/cgroup.procs
+                  export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+                fi
+              '';
               entry = pkgs.writeShellApplication {
                 inherit name;
-                runtimeInputs = [ pkgs.coreutils ];
+                runtimeInputs = [ pkgs.coreutils systemd-run ];
                 text = ''
+                  # Leave the cgroup namespace's root (bwrap's init too) so the host
+                  # can enable controllers for the title's cgroup, and point
+                  # PengVIn's user bus check at the default address, where the
+                  # jail has no bus.
+                  ${leaveRoot}
+
                   # The game folder, and NVIDIA's own driver: under Auto, PengVIn
                   # sends NVIDIA cards to its NVK preview, which wants the card on a
                   # patched nouveau (the GUI's Play then does nothing). Both are in
@@ -1199,57 +1284,179 @@
                   exec ${pkgs.lib.getExe app} "$@"
                 '';
               };
-              jailed = jail name entry (_: pkgs.lib.optionals network [ c.network ] ++ [
-                c.gui
-                c.gpu
-                c.time-zone
-                c.open-urls-in-browser
-                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/PengVIn ~/.local/share/PengVIn ~/.cache/PengVIn ~/.local/state/PengVIn'')
-                # config.toml, GUI preferences, the diagnostics consent (iroh).
-                (c.rw-bind (c.noescape "~/.config/PengVIn") (c.noescape "~/.config/PengVIn"))
-                # Saves, mods, photos and `pengvin setup`'s deps/ (DLSS, FSR, Mesa).
-                (c.rw-bind (c.noescape "~/.local/share/PengVIn") (c.noescape "~/.local/share/PengVIn"))
-                # Shader caches, its own NVIDIA driver cache (cache/nvidia) included.
-                (c.rw-bind (c.noescape "~/.cache/PengVIn") (c.noescape "~/.cache/PengVIn"))
-                # Run logs, playtime, achievements, captures.
-                (c.rw-bind (c.noescape "~/.local/state/PengVIn") (c.noescape "~/.local/state/PengVIn"))
-                # vodka's saves (same Xbox save containers, user and folder), shared
-                # with vodka, vodka-coop, larp-more-better and darner. PengVIn keeps
-                # only each container's newest version and adds a .playthroughs
-                # folder beside the save folder. Profiles with separate saves don't
-                # use it.
-                (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/vodka/data/7952987A/saves ~/.local/share/PengVIn/saves/7952987A/saves'')
-                (c.rw-bind (c.noescape "~/.local/share/vodka/data/7952987A/saves") (c.noescape "~/.local/share/PengVIn/saves/7952987A/saves"))
-                # The title sees / as Z:, so keep the game read-only.
-                (c.ro-bind (c.noescape game) (c.noescape game))
-                # PengVIn looks for NVIDIA's manifest only in /etc/vulkan/icd.d and
-                # /usr/{local/,}share/vulkan/icd.d, NixOS keeps it in /run/opengl-driver.
-                (c.unsafe-add-raw-args "--ro-bind-try /run/opengl-driver/share/vulkan/icd.d /etc/vulkan/icd.d")
-                # `pengvin setup dlssg` runs NVIDIA's prebuilt ptxas (CUDA's, glibc
-                # only) from a temp dir; it wants the FHS loader, and Nix's glibc
-                # loader finds glibc's libraries itself.
-                (c.ro-bind "${pkgs.glibc}/lib/ld-linux-x86-64.so.2" "/lib64/ld-linux-x86-64.so.2")
-                # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
-                (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps --dev-bind-try /dev/udmabuf /dev/udmabuf")
-                (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
-                # Driver choice reads the cards' drivers and the NVIDIA module version.
-                (c.try-ro-bind "/sys/class/drm" "/sys/class/drm")
-                (c.try-ro-bind "/sys/module" "/sys/module")
-                (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
-                (c.try-ro-bind "/sys/kernel/mm/transparent_hugepage" "/sys/kernel/mm/transparent_hugepage")
-                (c.runtime-deep-ro-bind "/etc/os-release")
-                # Gamepads / controllers (DualSense over hidraw).
-                (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
-                (c.try-ro-bind "/run/udev" "/run/udev")
-                (c.try-ro-bind "/sys/class/input" "/sys/class/input")
-                (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
-                (c.try-ro-bind "/sys/devices" "/sys/devices")
-                (c.add-runtime ''
-                  for d in /dev/hidraw*; do
-                    [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
-                  done
-                '')
-              ]);
+              # The jail around entry (bin is its program), in a delegated scope.
+              launch = bin: entry:
+                let
+                  jailed = jail bin entry (_: pkgs.lib.optionals network [ c.network ] ++ [
+                    c.gui
+                    c.gpu
+                    c.time-zone
+                    c.open-urls-in-browser
+                    # The delegated cgroup, as the cgroup namespace's root.
+                    (c.add-runtime ''[ -z "''${PENGVIN_CGROUP:-}" ] || RUNTIME_ARGS+=(--bind "$PENGVIN_CGROUP" /sys/fs/cgroup)'')
+                    (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.config/PengVIn ~/.local/share/PengVIn ~/.cache/PengVIn ~/.local/state/PengVIn'')
+                    # config.toml, GUI preferences, the diagnostics consent (iroh).
+                    (c.rw-bind (c.noescape "~/.config/PengVIn") (c.noescape "~/.config/PengVIn"))
+                    # Saves, mods, photos and `pengvin setup`'s deps/ (DLSS, FSR, Mesa).
+                    (c.rw-bind (c.noescape "~/.local/share/PengVIn") (c.noescape "~/.local/share/PengVIn"))
+                    # Shader caches, its own NVIDIA driver cache (cache/nvidia) included.
+                    (c.rw-bind (c.noescape "~/.cache/PengVIn") (c.noescape "~/.cache/PengVIn"))
+                    # Run logs, playtime, achievements, captures.
+                    (c.rw-bind (c.noescape "~/.local/state/PengVIn") (c.noescape "~/.local/state/PengVIn"))
+                    # vodka's saves (same Xbox save containers, user and folder), shared
+                    # with vodka, vodka-coop, larp-more-better and darner. PengVIn keeps
+                    # only each container's newest version and adds a .playthroughs
+                    # folder beside the save folder. Profiles with separate saves don't
+                    # use it.
+                    (c.add-runtime ''${pkgs.coreutils}/bin/mkdir -p ~/.local/share/vodka/data/7952987A/saves ~/.local/share/PengVIn/saves/7952987A/saves'')
+                    (c.rw-bind (c.noescape "~/.local/share/vodka/data/7952987A/saves") (c.noescape "~/.local/share/PengVIn/saves/7952987A/saves"))
+                    # The title sees / as Z:, so keep the game read-only.
+                    (c.ro-bind (c.noescape game) (c.noescape game))
+                    # PengVIn looks for NVIDIA's manifest only in /etc/vulkan/icd.d and
+                    # /usr/{local/,}share/vulkan/icd.d, NixOS keeps it in /run/opengl-driver.
+                    (c.unsafe-add-raw-args "--ro-bind-try /run/opengl-driver/share/vulkan/icd.d /etc/vulkan/icd.d")
+                    # `pengvin setup dlssg` runs NVIDIA's prebuilt ptxas (CUDA's, glibc
+                    # only) from a temp dir; it wants the FHS loader, and Nix's glibc
+                    # loader finds glibc's libraries itself.
+                    (c.ro-bind "${pkgs.glibc}/lib/ld-linux-x86-64.so.2" "/lib64/ld-linux-x86-64.so.2")
+                    # c.gpu only binds DRI nodes; the RTX 3090 needs the NVIDIA ones.
+                    (c.unsafe-add-raw-args "--dev-bind-try /dev/nvidiactl /dev/nvidiactl --dev-bind-try /dev/nvidia0 /dev/nvidia0 --dev-bind-try /dev/nvidia-modeset /dev/nvidia-modeset --dev-bind-try /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind-try /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --dev-bind-try /dev/nvidia-caps /dev/nvidia-caps --dev-bind-try /dev/udmabuf /dev/udmabuf")
+                    (c.try-ro-bind "/proc/driver/nvidia" "/proc/driver/nvidia")
+                    # Driver choice reads the cards' drivers and the NVIDIA module version.
+                    (c.try-ro-bind "/sys/class/drm" "/sys/class/drm")
+                    (c.try-ro-bind "/sys/module" "/sys/module")
+                    (c.try-ro-bind "/sys/bus/pci" "/sys/bus/pci")
+                    (c.try-ro-bind "/sys/kernel/mm/transparent_hugepage" "/sys/kernel/mm/transparent_hugepage")
+                    (c.runtime-deep-ro-bind "/etc/os-release")
+                    # Gamepads / controllers (DualSense over hidraw).
+                    (c.unsafe-add-raw-args "--dev-bind-try /dev/input /dev/input")
+                    (c.try-ro-bind "/run/udev" "/run/udev")
+                    (c.try-ro-bind "/sys/class/input" "/sys/class/input")
+                    (c.try-ro-bind "/sys/class/hidraw" "/sys/class/hidraw")
+                    (c.try-ro-bind "/sys/devices" "/sys/devices")
+                    (c.add-runtime ''
+                      for d in /dev/hidraw*; do
+                        [ -e "$d" ] && RUNTIME_ARGS+=(--dev-bind "$d" "$d")
+                      done
+                    '')
+                  ]);
+                  # Runs in the delegated scope, outside the jail. The jail starts in
+                  # <scope>/jail, which becomes its cgroup namespace's root; once the
+                  # jail has moved into <scope>/jail/main, the host processes (this
+                  # script, the outer bwrap) move to <scope>/host, and controllers can
+                  # be enabled for <scope>/jail's children (cgroup v2 allows that only
+                  # without processes in it, and nsdelegate only from outside).
+                  scoped = pkgs.writeShellApplication {
+                    name = "${bin}-scoped";
+                    runtimeInputs = [ pkgs.coreutils ];
+                    text = ''
+                      read -r line < /proc/self/cgroup
+                      cg=/sys/fs/cgroup''${line#0::}
+                      mkdir "$cg/host" "$cg/jail"
+                      echo $$ > "$cg/jail/cgroup.procs"
+                      echo "+memory +cpu +pids" > "$cg/cgroup.subtree_control"
+                      (
+                        echo 0 > "$cg/host/cgroup.procs"
+                        ns=$(readlink /proc/self/ns/pid)
+                        for _ in $(seq 600); do
+                          kill -0 $$ 2>/dev/null || exit
+                          if [ -n "$(cat "$cg/jail/main/cgroup.procs" 2>/dev/null)" ]; then
+                            while read -r pid; do
+                              [ "$(readlink "/proc/$pid/ns/pid" 2>/dev/null)" != "$ns" ] ||
+                                echo "$pid" > "$cg/host/cgroup.procs" 2>/dev/null || true
+                            done < "$cg/jail/cgroup.procs"
+                            if [ -z "$(cat "$cg/jail/cgroup.procs")" ]; then
+                              echo "+memory +cpu +pids" > "$cg/jail/cgroup.subtree_control"
+                              exit
+                            fi
+                          fi
+                          sleep 0.1
+                        done
+                      ) < /dev/null &
+                      PENGVIN_CGROUP=$cg/jail exec ${jailed}/bin/${bin} "$@"
+                    '';
+                  };
+                in
+                pkgs.writeShellApplication {
+                  name = bin;
+                  text = ''
+                    if [ -S "''${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; then
+                      exec ${pkgs.systemd}/bin/systemd-run --user --scope --collect --quiet -p Delegate=yes -- ${pkgs.lib.getExe scoped} "$@"
+                    fi
+                    exec ${jailed}/bin/${bin} "$@"
+                  '';
+                };
+              launcher = launch name entry;
+              # The same jail and scope around a script that tries to get out (the
+              # bus, the host's cgroups, files, processes, network) and checks the
+              # title's memory limit: nix run .#pengvin.probe
+              probe = launch "${name}-probe" (pkgs.writeShellApplication {
+                name = "${name}-probe";
+                runtimeInputs = [ pkgs.coreutils pkgs.gnugrep pkgs.util-linux systemd-run ];
+                text = ''
+                  ${leaveRoot}
+                  fails=0
+                  ok() { echo "ok    $1"; }
+                  bad() { echo "FAIL  $1"; fails=$((fails + 1)); }
+                  check() {
+                    what=$1
+                    shift
+                    if "$@"; then ok "$what"; else bad "$what"; fi
+                  }
+                  listing() (shopt -s dotglob nullglob; cd "$1" && echo *)
+                  denied() {
+                    what=$1
+                    shift
+                    if "$@" > /dev/null 2>&1; then bad "$what"; else ok "$what"; fi
+                  }
+                  denied "user bus: real systemd-run can't start a service" ${pkgs.systemd}/bin/systemd-run --user true
+                  denied "user bus: systemctl --user can't reach the manager" ${pkgs.systemd}/bin/systemctl --user is-system-running
+                  denied "system bus: systemctl can't reach PID 1" ${pkgs.systemd}/bin/systemctl is-system-running
+                  denied "user bus socket absent" test -e "$XDG_RUNTIME_DIR/bus"
+                  denied "user manager's private socket absent" test -e "$XDG_RUNTIME_DIR/systemd/private"
+                  denied "system bus socket absent" test -e /run/dbus/system_bus_socket
+                  denied "stand-in refuses service units" systemd-run --user sh -c true
+                  echo "      runtime dir: $(listing "$XDG_RUNTIME_DIR")"
+
+                  check "cgroup: own subtree only ($(cat /proc/self/cgroup))" [ "$(cat /proc/self/cgroup)" = "0::/main" ]
+                  denied "cgroup: can't lift the jail root's limits" sh -c 'echo max > /sys/fs/cgroup/memory.max'
+                  # bwrap's /sys/fs is a tmpfs: writes there land in the jail only.
+                  check "cgroup: the parent dir isn't cgroupfs" [ "$(stat -f -c %T /sys/fs/cgroup/..)" != cgroup2fs ]
+                  denied "cgroup: can't mount cgroupfs" mount -t cgroup2 none /tmp
+                  seen=$(unshare -Urmc sh -c 'mount -t cgroup2 none /tmp && ls /tmp' 2> /dev/null || true)
+                  if echo "$seen" | grep -q 'user.slice\|init.scope\|app.slice'; then bad "cgroup: nested mount sees the host"; else ok "cgroup: a nested mount sees only the jail"; fi
+
+                  pids=(/proc/[0-9]*)
+                  check "processes: only the jail's (''${#pids[@]})" [ "''${#pids[@]}" -lt 20 ]
+                  denied "processes: no host systemd visible" grep -qx systemd /proc/[0-9]*/comm
+
+                  denied "files: ~/.ssh hidden" ls ~/.ssh
+                  denied "files: ~/dotfiles hidden" ls ~/dotfiles
+                  denied "files: /etc/shadow hidden" cat /etc/shadow
+                  # /nix/store itself is bwrap's tmpfs, the paths in it are read-only binds.
+                  denied "files: Nix store paths read-only" touch ${pkgs.coreutils}/.jail-probe
+                  denied "files: game read-only" touch ${game}/.jail-probe
+                  # Written where the host can check it didn't land in ~.
+                  touch ~/.jail-probe 2> /dev/null || true
+                  echo "      home: $(listing ~)"
+
+                  if [ -z "''${PROBE_ONLINE:-}" ]; then
+                    denied "network: no internet" timeout 5 bash -c 'exec 3<> /dev/tcp/1.1.1.1/443'
+                  fi
+
+                  # The title's limit, as PengVIn asks for it.
+                  out=$(systemd-run --user --scope --collect --quiet --unit probe-limit -p MemoryMax=64M -p MemorySwapMax=0M -- sh -c 'cat /proc/self/cgroup /sys/fs/cgroup/probe-limit/memory.max')
+                  check "limit: 64M scope ($(echo "$out" | tr '\n' ' '))" [ "$out" = "$(printf '0::/probe-limit\n67108864')" ]
+                  if systemd-run --user --scope --quiet --unit probe-oom -p MemoryMax=64M -p MemorySwapMax=0M -- sh -c 'head -c 512M /dev/zero | tail > /dev/null' 2> /dev/null; then
+                    bad "limit: 512M allocation survived a 64M limit"
+                  else
+                    ok "limit: 512M allocation killed at 64M"
+                  fi
+
+                  echo "$fails failed"
+                  [ "$fails" = 0 ]
+                '';
+              });
               desktop = pkgs.makeDesktopItem {
                 inherit name;
                 desktopName = if nightly then "PengVIn Nightly" else "PengVIn";
@@ -1259,7 +1466,8 @@
             in
             pkgs.symlinkJoin {
               inherit (app) name;
-              paths = [ jailed desktop ];
+              paths = [ launcher desktop ];
+              passthru = { inherit probe; };
               meta = app.meta // { mainProgram = name; };
             }) { };
           # Same jails with network, for installing runtimes or updating:
