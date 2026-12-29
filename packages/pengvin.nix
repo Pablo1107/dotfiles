@@ -119,7 +119,9 @@ let
     # Not in upstream's list (it counts on the host's): tar -xJf of NVIDIA's DLSS .deb.
     xz
   ];
-  # Opened by name at run time: the Vulkan loader, the window system, audio.
+  # Opened by name at run time: the Vulkan loader, the window system, audio. NVIDIA's
+  # libnvidia-ngx.so.1 (DLSS on NVIDIA's driver) too, which NixOS keeps in
+  # /run/opengl-driver/lib, outside the loader's search path (suffixed below).
   runLibs = with pkgs; [
     alsa-lib dbus fontconfig libglvnd libopus libpulseaudio libx11 libxcb libxcursor libxi
     libxkbcommon libxrandr pipewire vulkan-loader wayland
@@ -155,6 +157,7 @@ rustPlatform.buildRustPackage {
       --suffix LIBRARY_PATH : ${lib.makeLibraryPath (mesaLibs ++ rrLibs)} \
       --suffix CMAKE_PREFIX_PATH : ${lib.concatMapStringsSep ":" toString rrLibs} \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runLibs} \
+      --suffix LD_LIBRARY_PATH : /run/opengl-driver/lib \
       --prefix LDFLAGS " " "${mesaRunpath}" \
       ${lib.optionalString nightly (lib.escapeShellArgs [
         "--prefix" "PATH" ":" (lib.makeBinPath nvkTools)
