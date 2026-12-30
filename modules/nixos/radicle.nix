@@ -29,8 +29,15 @@ in
         node.alias = config.networking.hostName;
         # Only what's listed in `seeds`, and only from the listed delegates.
         node.seedingPolicy.default = "block";
-        # PengVIn's maintainer's own seed, which its installer reaches first.
-        node.connect = [ "z6MkoD4tKh4U8QKLQi5c91QMrAPJNVKsXEmfXEWHnZN5YenP@hkm0b4ywrts.sn.mynetname.net:8776" ];
+        # PengVIn's maintainer's own seed, which its installer reaches first, and
+        # Radicle's public seeds (which seed PengVIn too) for when it's down. Any
+        # copy is checked against the delegate's signed refs, and the node serves
+        # what it fetched to the peers it's connected to.
+        node.connect = [
+          "z6MkoD4tKh4U8QKLQi5c91QMrAPJNVKsXEmfXEWHnZN5YenP@hkm0b4ywrts.sn.mynetname.net:8776"
+          "z6MkrLMMsiPWUcNPHcRajuMi9mDfYckSoJyPwwnknocNYPm7@iris.radicle.xyz:8776"
+          "z6Mkmqogy2qEM2ummccUthFEaaHvyYmYBYh3dbe9W4ebScxo@rosa.radicle.xyz:8776"
+        ];
       };
       # git clone http://127.0.0.1:8786/<rid without rad:>.git (8080 is guacamole's)
       httpd.enable = true;
