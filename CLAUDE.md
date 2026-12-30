@@ -60,7 +60,7 @@ PengVIn is source-only, shared over Radicle (`rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b`
 curl -s http://127.0.0.1:8786/api/v1/repos/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b | jq -r '.payloads."xyz.radicle.project".meta.head'
 ```
 
-That's the stable channel (`refs/heads/main`). The Nightly channel (`nightly = true`, `.#pengvin-nightly`) is the delegate's `refs/heads/unstable`, which isn't the canonical head, so read it from the node's copy of the delegate's namespace (`sudo git -C /var/lib/radicle/storage/z2K8fticzSEZb5PF9YDFk2GHY3V3b rev-parse refs/namespaces/z6MkkqggdCL9gzKmDcrEYVjT4NW5TbB8E6jmkrnW34sj9oih/refs/heads/unstable`). install.sh also requires it to descend from its `unstable_base`.
+That's the stable channel (`refs/heads/main`). The Nightly channel (`nightly = true`, `.#pengvin-nightly`) is the delegate's `refs/heads/unstable`, which isn't the canonical head, so read it from the node's copy of the delegate's namespace (`sudo git -C /var/lib/radicle/storage/z2K8fticzSEZb5PF9YDFk2GHY3V3b rev-parse refs/namespaces/z6MkkqggdCL9gzKmDcrEYVjT4NW5TbB8E6jmkrnW34sj9oih/refs/heads/unstable`). install.sh also requires it to descend from its `unstable_base`. Without sudo, the node's API gives the same refs: `curl -s http://127.0.0.1:8786/api/v1/repos/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b/remotes/z6MkkqggdCL9gzKmDcrEYVjT4NW5TbB8E6jmkrnW34sj9oih | jq .heads`.
 
 Set the channel's `version` (the workspace version in `Cargo.toml`; Nightly appends `-unstable-<commit date>`) and `rev`, then the hash:
 
@@ -68,13 +68,15 @@ Set the channel's `version` (the workspace version in `Cargo.toml`; Nightly appe
 nix shell nixpkgs#nix-prefetch-git -c nix-prefetch-git --quiet --url https://oak.radicle.garden/z2K8fticzSEZb5PF9YDFk2GHY3V3b.git --rev <rev> | jq -r .hash
 ```
 
+Public seeds (oak, iris, rosa) can lag the delegate's `unstable` by a while ("not our ref"). Then prefetch from the node's own endpoint, `--url http://127.0.0.1:8786/z2K8fticzSEZb5PF9YDFk2GHY3V3b.git`: the hash and store path are the same, so the build uses that copy until a GC (after which it needs the public seeds to catch up).
+
 If `rust-toolchain.toml` changed, update `rustVersion` and the three component hashes (check them against `https://static.rust-lang.org/dist/<name>-<version>-x86_64-unknown-linux-gnu.tar.xz.sha256`). Also diff upstream's `flake.nix` (`mesaLibs`, `runtimeTools`, `runLibs`, the wrapper) on both branches and carry changes over. Its Nightly-only `nvk` package (NVK's build tools for `pengvin setup mesa`) is folded into the Nightly wrapper (`nvkLibs`, `nvkTools`). On Nightly, `driver.vulkan = "nvk"` runs NVK beside NVIDIA's own driver; build it with `nix run .#pengvin-nightly-online -- setup mesa` (into `~/.local/share/PengVIn/deps/nvk-inst`), and after a Mesa change upstream run it again.
 
 The jailed wrapper lives in `flake.nix` (`packages.pengvin`). Without arguments it opens the GUI. On first run it writes a `config.toml` with the game folder and `driver.vulkan = "host"`: under Auto, PengVIn sends NVIDIA cards to its NVK preview (patched nouveau, kernel 7.2–7.4), and the GUI's Play does nothing. It binds NixOS's ICD dir to `/etc/vulkan/icd.d`, the only place PengVIn looks for NVIDIA's manifest. It shares vodka's `data/7952987A/saves` (same save containers) as `~/.local/share/PengVIn/saves/7952987A/saves`; PengVIn prunes each container to its newest version, so back that folder up before trying a new build. Check it with `nix run .#pengvin -- run --dry-run` (resolves driver and game, starts nothing). PengVIn bounds the title's memory with `systemd-run --user --scope`; the jail has no user bus (it would let the jail start services outside), so the launcher starts the jail in a delegated scope, binds only that cgroup subtree, and a `systemd-run` stand-in in the jail writes the limits into a child cgroup. `nix run .#pengvin.probe` runs escape checks (bus, cgroups, files, processes, network) and a memory-limit test in the same jail and scope. `pengvin setup` downloads (DLSS, FSR, XeSS) need `nix run .#pengvin-online -- setup <step>`. The package adds `xz` to upstream's runtime tools (it unpacks NVIDIA's DLSS .deb with `tar -xJf`); if a step fails on a missing program, add it there. The jail mounts Nix's glibc loader at `/lib64/ld-linux-x86-64.so.2` for NVIDIA's prebuilt `ptxas`, which `setup dlssg` runs to compile the DLSS kernels. A Nix-store pengvin never self-updates.
 
-## Updating `packages/epic-games-launcher.nix`
-
 The server's `nouveau` specialisation (`personal.nvidia.nouveau`) drives the card with PengVIn's patched Nouveau instead of NVIDIA's driver (no CUDA there). `packages/pengvin-nouveau.nix` builds it from the Nightly source with upstream's `patches/nvidia/build-nouveau.sh`, so its `MODULE_VERSION` is the patches' hash that PengVIn compares with `/sys/module/nouveau/version`; a Nightly bump that changes the patches rebuilds it. The patches only apply to Linux 7.2–7.4 (`SOURCES` in `apps/pengvin/src/setup/nouveau.rs`): if `linuxPackages_latest` moves past that, pin the specialisation's kernel. Check the module with `modinfo -F version` against PengVIn's `version()`.
+
+## Updating `packages/epic-games-launcher.nix`
 
 The public download URL is unversioned; it redirects to a versioned build URL, which is what the package pins. Find the current one with:
 

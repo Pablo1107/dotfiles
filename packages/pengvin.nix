@@ -28,9 +28,9 @@ let
   rid = "z2K8fticzSEZb5PF9YDFk2GHY3V3b";
   channel = if nightly then {
     # Cargo.toml's workspace version, and the commit date.
-    version = "0.3.3-unstable-2026-12-28";
-    rev = "8462b442ba750466cb333be8385fb7976b5e5703";
-    hash = "sha256-Da9rX1L2qnpAHwHatsguGZZ82lj2XPQKQ4pxFCeEk7I=";
+    version = "0.3.3-unstable-2026-12-30";
+    rev = "d0ee89f12dcafc020638efbb1da601cb74966a48";
+    hash = "sha256-Oh0LyiGDTpjCfdbTODWhhttTRsbiYZ85qo+As8XFLxc=";
   } else {
     version = "0.3.3";
     rev = "868b0c824a88fde6517187d9b02a0397a2e3ffbc";
