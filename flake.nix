@@ -4,6 +4,10 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    # enchilada's own unstable: the mobile-nixos fork's camera patches assert
+    # libcamera 0.7.2 (unstable has 0.8.0). Move it back to nixos-unstable once
+    # the fork rebases them.
+    nixpkgs-enchilada.url = "github:nixos/nixpkgs/d5cc6833999746cffdfe0598f7bc801a57b887a9";
     nixpkgs-25_11.url = "github:nixos/nixpkgs/nixos-25.11";
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-25.05";
     nixpkgs-24_11.url = "github:nixos/nixpkgs/nixos-24.11";
@@ -382,8 +386,8 @@
           }
         ];
       };
-      # unstable, like the fork's own config: its camera autofocus patches need unstable's libcamera
-      nixosConfigurations.enchilada = nixpkgs-unstable.lib.nixosSystem rec {
+      # unstable, like the fork's own config (pinned: see nixpkgs-enchilada)
+      nixosConfigurations.enchilada = inputs.nixpkgs-enchilada.lib.nixosSystem rec {
         system = "aarch64-linux";
         modules = (nixosModules system) ++ [
           (import "${mobile-nixos}/lib/configuration.nix" { device = "oneplus-enchilada"; })

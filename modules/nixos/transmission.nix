@@ -75,6 +75,8 @@ in {
       prowlarr = {
         enable = true;
         openFirewall = true;
+        # 26.11's prowlarr needs .NET SDK 10.0.405, which only unstable has
+        package = pkgs-unstable.prowlarr;
       };
       seerr = {
         enable = true;

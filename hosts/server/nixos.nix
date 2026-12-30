@@ -58,6 +58,18 @@
     trusted-public-keys = [ "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=" ];
   };
 
+  # unstable's kernel, for its newer NVIDIA driver (production, picked in
+  # modules/nixos/nvidia.nix)
+  specialisation.unstable-kernel.configuration = {
+    # vbox modules from our nixpkgs, to match its virtualbox module and package
+    boot.kernelPackages = pkgs-unstable.linuxPackages.extend (kself: _: {
+      virtualbox = kself.callPackage "${pkgs.path}/pkgs/os-specific/linux/virtualbox" {
+        virtualbox = pkgs.virtualboxHardened;
+      };
+    });
+    boot.loader.systemd-boot.sortKey = "nixos-unstable-kernel";
+  };
+
   # Boot "eac-gaming" from the boot menu only when playing EAC games
   specialisation.eac-gaming.configuration = { config, ... }: {
     cachyos-eac.enable = true;

@@ -72,6 +72,13 @@ in
       };
     };
     programs.alvr.enable = true;
+    # ALVR's ffmpeg 6.0 doesn't build against nixpkgs' newer SVT-AV1 (an API
+    # change); ALVR encodes with NVENC/VAAPI, so leave it out
+    programs.alvr.package = pkgs.alvr.override {
+      ffmpeg-alvr = pkgs.alvr.ffmpeg-alvr.override {
+        ffmpeg_6 = pkgs.ffmpeg_6.override { withSvtav1 = false; };
+      };
+    };
 
     programs.nix-ld = {
       enable = true;
