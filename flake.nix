@@ -1472,7 +1472,12 @@
             pkgs.symlinkJoin {
               inherit (app) name;
               paths = [ launcher desktop ];
-              passthru = { inherit probe; };
+              passthru = {
+                inherit probe;
+                # Its patched Nouveau for a kernel package set, as the server's
+                # nouveau specialisation loads it (personal.nvidia.nouveau)
+                nouveau = kernelPackages: kernelPackages.callPackage ./packages/pengvin-nouveau.nix { inherit (app) src; };
+              };
               meta = app.meta // { mainProgram = name; };
             }) { };
           # Same jails with network, for installing runtimes or updating:

@@ -74,6 +74,8 @@ The jailed wrapper lives in `flake.nix` (`packages.pengvin`). Without arguments 
 
 ## Updating `packages/epic-games-launcher.nix`
 
+The server's `nouveau` specialisation (`personal.nvidia.nouveau`) drives the card with PengVIn's patched Nouveau instead of NVIDIA's driver (no CUDA there). `packages/pengvin-nouveau.nix` builds it from the Nightly source with upstream's `patches/nvidia/build-nouveau.sh`, so its `MODULE_VERSION` is the patches' hash that PengVIn compares with `/sys/module/nouveau/version`; a Nightly bump that changes the patches rebuilds it. The patches only apply to Linux 7.2–7.4 (`SOURCES` in `apps/pengvin/src/setup/nouveau.rs`): if `linuxPackages_latest` moves past that, pin the specialisation's kernel. Check the module with `modinfo -F version` against PengVIn's `version()`.
+
 The public download URL is unversioned; it redirects to a versioned build URL, which is what the package pins. Find the current one with:
 
 ```sh
