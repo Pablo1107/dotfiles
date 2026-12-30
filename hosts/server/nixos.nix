@@ -58,11 +58,11 @@
     trusted-public-keys = [ "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=" ];
   };
 
-  # unstable's kernel, for its newer NVIDIA driver (production, picked in
+  # unstable's latest kernel, for its newer NVIDIA driver (production, picked in
   # modules/nixos/nvidia.nix)
   specialisation.unstable-kernel.configuration = {
     # vbox modules from our nixpkgs, to match its virtualbox module and package
-    boot.kernelPackages = pkgs-unstable.linuxPackages.extend (kself: _: {
+    boot.kernelPackages = pkgs-unstable.linuxPackages_latest.extend (kself: _: {
       virtualbox = kself.callPackage "${pkgs.path}/pkgs/os-specific/linux/virtualbox" {
         virtualbox = pkgs.virtualboxHardened;
       };
