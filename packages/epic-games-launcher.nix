@@ -5,12 +5,12 @@
 
 let
   pname = "epic-games-launcher";
-  version = "0.137.0";
-  build = "gee72a20";
+  version = "0.139.0";
+  build = "g4a988bb";
 
   src = fetchurl {
     url = "https://content-download-egs.distro.on.epicgames.com/Builds/EGLv2/${version}%2B${build}/Linux/EpicGamesLauncher-x86_64.AppImage";
-    hash = "sha256-sKJ2BK8FEena4bUV+bBC0bgB6j8x0WIpoP0ti9uKmN0=";
+    hash = "sha256-eHcryG8aTHtQbHEnKHfMn03povXDGllctU33U+fRe1M=";
   };
 
   # The desktop entry (Exec=EpicGamesLauncher, so it's rewritten below) and
