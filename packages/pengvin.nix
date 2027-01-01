@@ -3,6 +3,7 @@
 , fetchgit
 , fetchurl
 , autoPatchelfHook
+, aws-lc
 , makeRustPlatform
 , makeWrapper
 , zlib
@@ -28,9 +29,9 @@ let
   rid = "z2K8fticzSEZb5PF9YDFk2GHY3V3b";
   channel = if nightly then {
     # Cargo.toml's workspace version, and the commit date.
-    version = "0.3.3-unstable-2026-12-30";
-    rev = "d0ee89f12dcafc020638efbb1da601cb74966a48";
-    hash = "sha256-Oh0LyiGDTpjCfdbTODWhhttTRsbiYZ85qo+As8XFLxc=";
+    version = "0.3.3-unstable-2026-12-31";
+    rev = "1188c08fb99caebf284a2c0707f519e188a2c83e";
+    hash = "sha256-ExOD66avdZfXj4/qK60h9K/zkyi75Iv+yLIebJtW6FY=";
   } else {
     version = "0.3.3";
     rev = "868b0c824a88fde6517187d9b02a0397a2e3ffbc";
@@ -144,7 +145,8 @@ rustPlatform.buildRustPackage {
   # .cargo/config.toml asks for target-cpu=native; upstream's release uses x86-64-v3.
   env.RUSTFLAGS = "-C target-cpu=x86-64-v3";
 
-  buildInputs = [ sqlite zstd stdenv.cc.cc.lib ];
+  # nixpkgs' cargo hook sets AWS_LC_SYS_USE_SYSTEM=1, so aws-lc-sys links nixpkgs' AWS-LC.
+  buildInputs = [ aws-lc sqlite zstd stdenv.cc.cc.lib ];
   # The dist rustc's links get no RUNPATH (nixpkgs' rustc wrapper adds it).
   nativeBuildInputs = [ autoPatchelfHook git glslang makeWrapper pkg-config ];
 
