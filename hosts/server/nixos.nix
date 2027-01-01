@@ -62,6 +62,8 @@
   # 3090 (no NVIDIA driver, so no CUDA): see modules/nixos/nvidia.nix
   specialisation.nouveau.configuration = {
     personal.nvidia.nouveau = true;
+    # xone doesn't build against 7.4
+    hardware.xone.enable = lib.mkForce false;
     # vbox modules from our nixpkgs, to match its virtualbox module and package
     boot.kernelPackages = pkgs-unstable.linuxPackages_latest.extend (kself: _: {
       virtualbox = kself.callPackage "${pkgs.path}/pkgs/os-specific/linux/virtualbox" {
@@ -89,6 +91,7 @@
     virtualisation.virtualbox.host.enable = lib.mkForce false;
     programs.droidcam.enable = lib.mkForce false;
     hardware.xpadneo.enable = lib.mkForce false;
+    hardware.xone.enable = lib.mkForce false;
 
     # cpupower builds from the kernel src, which is a prebuilt .pkg.tar.zst here
     powerManagement.cpuFreqGovernor = lib.mkForce null;
@@ -117,6 +120,9 @@
   };
 
   programs.droidcam.enable = true;
+
+  # Xbox controllers over USB and the Xbox Wireless Adapter
+  hardware.xone.enable = true;
 
   services.davfs2.enable = true;
 
