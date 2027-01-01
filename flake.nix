@@ -1285,6 +1285,16 @@
                   if [ ! -e "$config" ]; then
                     printf 'game = "%s"\n\n[driver]\nvulkan = "host"\n' ${game} > "$config"
                   fi
+                  # On the nouveau specialisation NixOS loads the patched module
+                  # (packages/pengvin-nouveau.nix). PengVIn's own `setup nouveau`
+                  # can't build it here (no kernel headers, no modinfo), so stamp
+                  # its build folder with the loaded module's version, as that step
+                  # would. It's current only if that matches this PengVIn's patches.
+                  if [ -r /sys/module/nouveau/version ]; then
+                    stamp=~/.local/share/PengVIn/deps/nouveau/$(uname -r)/patches
+                    mkdir -p "''${stamp%/*}"
+                    tr -d '\n' < /sys/module/nouveau/version > "$stamp"
+                  fi
                   [ $# -gt 0 ] || set -- gui
                   exec ${pkgs.lib.getExe app} "$@"
                 '';
